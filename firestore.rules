@@ -15,11 +15,12 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if (signedIn() && request.auth.uid == uid) || isProf();
       // Un élève relie son compte à sa fiche avec le code d'accès donné par Seb.
-      allow create: if signedIn() && request.auth.uid == uid
+      // Un professeur peut déclarer un autre professeur (ex. Seb) avec son identifiant.
+      allow create: if isProf() || (signedIn() && request.auth.uid == uid
         && request.resource.data.role == "eleve"
         && request.resource.data.keys().hasOnly(["role", "eleveId", "code", "email", "fcmTokens"])
         && exists(/databases/$(database)/documents/invitations/$(request.resource.data.code))
-        && get(/databases/$(database)/documents/invitations/$(request.resource.data.code)).data.eleveId == request.resource.data.eleveId;
+        && get(/databases/$(database)/documents/invitations/$(request.resource.data.code)).data.eleveId == request.resource.data.eleveId);
       allow update: if (signedIn() && request.auth.uid == uid && onlyChanged(["fcmTokens"])) || isProf();
       allow delete: if isProf();
     }

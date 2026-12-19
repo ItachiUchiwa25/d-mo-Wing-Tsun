@@ -47,7 +47,8 @@ L'adresse de l'appli s'affiche à la fin (par exemple `https://wing-tsun-loverva
 1. Ouvrir l'appli, choisir **Entrée élève** > « Première fois ? Créer mon compte » et créer le compte de Seb **sans code**.
 2. L'appli affiche un écran « Entrez votre code d'accès » avec un **identifiant**. Le copier.
 3. Dans la console Firebase > Firestore > Démarrer une collection `users` > ID du document = cet identifiant > champ `role` (texte) = `prof`.
-4. Recharger l'appli : Seb arrive dans l'espace professeur. Ensuite il passe toujours par **Entrée professeur**.
+4. Recharger l'appli : vous arrivez dans l'espace professeur. Ensuite, passez toujours par **Entrée professeur**.
+5. Pour ajouter Seb plus tard : Seb crée son compte de la même façon (sans code), vous envoie l'identifiant affiché, et vous le collez dans **Réglages > Ajouter un professeur**.
 
 ### 4. Inscrire les élèves
 1. Seb crée la fiche de l'élève (nom, prénom, téléphone, adresse, e-mail).

@@ -212,7 +212,10 @@ V.reglages=()=>{const c=cfg();return `<h2>Réglages du club</h2><form id="cfgf" 
  <div class="f2"><label>Prix d'un stage (€)<input id="c_ps" type="number" min="0" value="${Number(c.prixStage)}"></label><label>Frais de passage de grade (€)<input id="c_pp" type="number" min="0" value="${Number(c.prixPassage)}"></label><label>Heures comptées par stage<input id="c_hs" type="number" min="0" step="0.5" value="${Number(c.heuresStage)}"></label></div>
  <h3>Heures de cours et de stage requises avant le passage suivant</h3>
  <div class="f2">${[...Array(13).keys()].map(g=>`<label>${gname(g)} → suivant<input type="number" min="0" name="hg" data-g="${g}" value="${Number(c.heures[g])||0}"></label>`).join("")}</div>
- <div><button class="p">Enregistrer les réglages</button></div></form>`};
+ <div><button class="p">Enregistrer les réglages</button></div></form>
+ <form id="profAdd" class="card mb" style="margin-top:16px"><h3>Ajouter un professeur</h3>
+ <p class="small">La personne crée son compte via « Entrée élève », sans code. L'appli lui affiche alors son identifiant : collez-le ici.</p>
+ <label>Identifiant du compte<input id="p_uid" autocomplete="off"></label><div><button class="p">Donner l'accès professeur</button></div></form>`};
 
 /* ---------- Fenêtres ---------- */
 const dlg=$("dlg");let modal=null;
@@ -382,6 +385,8 @@ document.addEventListener("input",ev=>{const t=ev.target;
  if(t.id==="fq"){fq=t.value;$("elist").innerHTML=eleveTable()}});
 document.addEventListener("change",ev=>{const t=ev.target;
  if(t.id==="fg"){fg=t.value;$("elist").innerHTML=eleveTable()}if(t.id==="fs"){fs=t.value;$("elist").innerHTML=eleveTable()}if(t.id==="tc"){tc=t.value;render()}});
+document.addEventListener("submit",ev=>{if(ev.target.id!=="profAdd")return;ev.preventDefault();const u=$("p_uid").value.trim();
+ if(!/^[A-Za-z0-9]{20,40}$/.test(u)){toast("Identifiant invalide");return}api.set("users",u,{role:"prof"});$("p_uid").value="";toast("Accès professeur donné")});
 document.addEventListener("submit",async ev=>{if(ev.target.id!=="cfgf")return;ev.preventDefault();
  const h={};document.querySelectorAll("[name=hg]").forEach(i=>h[i.dataset.g]=Number(i.value)||0);
  await save("config",{...(S.config.club||{}),id:"club",nom:$("c_nom").value.trim()||DEF_CFG.nom,horaire:$("c_hor").value.trim(),adresse:$("c_adr").value.trim(),duree:Number($("c_dur").value)||120,jours:[...document.querySelectorAll("[name=jr]:checked")].map(i=>Number(i.value)),heures:h,prixStage:Number($("c_ps").value)||0,prixPassage:Number($("c_pp").value)||0,heuresStage:Number($("c_hs").value)||0});toast("Réglages enregistrés")});
