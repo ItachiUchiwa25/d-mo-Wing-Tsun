@@ -1,0 +1,90 @@
+// Espace élève : progression, messages de Seb, demandes, stages et coordonnées.
+export function startEleve(api, eleveId, uid) {
+  const $ = (i) => document.getElementById(i);
+  const { esc, toast } = api;
+  const pad = (n) => String(n).padStart(2, "0");
+  const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const today = () => iso(new Date());
+  const pd = (s) => { if (!s) return null; const [a, b, c] = s.split("-").map(Number); return new Date(a, b - 1, c); };
+  const MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+  const JOURS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+  const fd = (s) => { const d = pd(s); return d ? `${d.getDate()} ${MOIS[d.getMonth()]} ${d.getFullYear()}` : "—"; };
+  const fds = (s) => { const d = pd(s); return d ? `${JOURS[d.getDay()]} ${d.getDate()} ${MOIS[d.getMonth()]}` : "—"; };
+  const gname = (g) => (!g ? "Débutant" : `${g}${g == 1 ? "er" : "e"} grade élève`);
+  const SL = { P: "Présent", E: "Excusé", A: "Absent" }, SC = { P: "ok", E: "warn", A: "bad" };
+
+  let me = null, msgs = {}, stages = {}, cfg = {};
+  $("nav").innerHTML = [["accueil", "Ma progression"], ["messages", "Messages"], ["stages", "Stages"], ["profil", "Mes coordonnées"]].map(([h, l]) => `<a href="#${h}">${l}</a>`).join("");
+
+  api.watchDoc("eleves", eleveId, (d) => { me = d; render(); });
+  api.watch("messages", (o) => { msgs = o; render(); }, api.query("messages", "eleveId", eleveId));
+  api.watch("stages", (o) => { stages = o; render(); });
+  api.watchDoc("config", "club", (d) => { cfg = d || {}; render(); });
+
+  const V = {};
+  V.accueil = () => {
+    const s = me.suivi || {}, th = Object.entries(s.themes || {}).sort((a, b) => b[1] - a[1]), tm = Math.max(1, ...th.map((x) => x[1]));
+    const last = Object.values(msgs).filter((m) => m.de !== "eleve").sort((a, b) => ((a.cree || a.date) < (b.cree || b.date) ? 1 : -1))[0];
+    return `<div class="bar"><h2>Bonjour ${esc(me.prenom || "")}</h2></div>
+    <div class="card"><p style="margin:0 0 6px"><b>${gname(me.grade || 0)}</b> · vers le ${gname((me.grade || 0) + 1)}</p>
+      <div class="pr"><i style="width:${Number(s.pct) || 0}%"></i></div>
+      <p class="small">${Number(s.heures) || 0} h sur ${Number(s.cible) || 90} h${s.heuresStage ? ` (dont ${Number(s.heuresStage)} h de stage)` : ""}. Encore ${Math.max(0, Math.round(((Number(s.cible) || 90) - (Number(s.heures) || 0)) * 10) / 10)} h.</p></div>
+    <div class="kpis" style="margin-top:14px"><div class="card kpi"><b>${s.assiduite == null ? "—" : Number(s.assiduite) + "%"}</b><span>présence sur 3 mois</span></div><div class="card kpi"><b>${esc(s.derniere ? fds(s.derniere) : "—")}</b><span>dernier cours</span></div></div>
+    ${me.objectif ? `<p class="note"><b>Mon prochain objectif :</b> ${esc(me.objectif)}</p>` : ""}
+    ${last ? `<div class="card msgc ${last.lu ? "lu" : ""}" style="margin:14px 0"><p class="small mute" style="margin:0">${esc(fds(last.date))} · ${esc(last.type || "Message")} de Seb</p><p style="white-space:pre-wrap">${esc(last.texte)}</p><a href="#messages">Voir tous les messages</a></div>` : ""}
+    <div class="cols"><div class="card"><h3>Thèmes travaillés</h3>${th.length ? th.map(([k, v]) => `<div class="row"><span>${esc(k)}</span><div class="pr g"><i style="width:${(v / tm) * 100}%"></i></div><em>${Number(v)} h</em></div>`).join("") : '<p class="mute small">Pas encore de cours enregistré.</p>'}</div>
+    <div class="card"><h3>Mes derniers cours</h3>${(s.historique || []).length ? `<ul class="list">${s.historique.map((h) => `<li>${esc(fds(h.date))} : <span class="${SC[h.s] || ""}">${SL[h.s] || ""}</span></li>`).join("")}</ul>` : '<p class="mute small">Aucun cours.</p>'}
+    <p class="small mute">Cours : ${esc(cfg.horaire || "lundi et jeudi, 20h00 – 22h00")}</p></div></div>`;
+  };
+  V.messages = () => {
+    const m = Object.values(msgs).sort((a, b) => ((a.cree || a.date) < (b.cree || b.date) ? 1 : -1));
+    return `<div class="bar"><h2>Messages</h2></div>
+    <form class="card mb" id="dem" style="margin-bottom:18px"><label>Envie de travailler un point ? Écris à Seb<textarea id="d_txt" placeholder="Ex. j'aimerais revoir le Chi Sao au prochain cours"></textarea></label><div><button class="p">Envoyer à Seb</button></div></form>
+    ${m.length ? m.map((x) => `<div class="card msgc ${x.lu || x.de === "eleve" ? "lu" : ""}" style="margin-bottom:10px"><p class="small mute" style="margin:0">${esc(fds(x.date))} · <b>${x.de === "eleve" ? "Moi" : esc(x.type || "Message") + " de Seb"}</b></p><p style="white-space:pre-wrap;margin:6px 0 0">${esc(x.texte)}</p></div>`).join("") : '<p class="empty">Aucun message pour l\'instant.</p>'}`;
+  };
+  V.stages = () => {
+    const st = Object.values(stages).filter((s) => s.date >= today()).sort((a, b) => (a.date < b.date ? -1 : 1));
+    return `<div class="bar"><h2>Stages à venir</h2></div>${st.length ? `<div class="grid">${st.map((s) => {
+      const ins = (s.inscrits || []).includes(eleveId), ad = s.lieu || cfg.adresse || "";
+      return `<div class="card"><h3>${esc(s.titre)}</h3><p>${esc(fd(s.date))} · ${esc(s.heure || "")}<br><span class="small mute">${[ad, s.prix ? s.prix + " €" : ""].filter(Boolean).map(esc).join(" · ")}</span></p>
+      <p class="small">${(s.inscrits || []).length} / ${Number(s.places) || 20} inscrits · compte ${Number(s.heures) || 5} h pour ton grade</p>
+      <div class="bar" style="margin:0"><button class="${ins ? "" : "p"}" data-st="${esc(s.id)}">${ins ? "Me désinscrire" : "M'inscrire"}</button>
+      ${ad ? `<a href="https://waze.com/ul?q=${encodeURIComponent(ad)}&navigate=yes" target="_blank" rel="noopener">Itinéraire Waze</a>` : ""}
+      ${s.doc && /^https:\/\//.test(s.doc) ? `<a href="${esc(s.doc)}" target="_blank" rel="noopener">Affiche</a>` : ""}</div>${ins ? '<p class="ok small">Tu es inscrit.</p>' : ""}</div>`;
+    }).join("")}</div>` : '<p class="empty">Aucun stage prévu pour le moment.</p>'}`;
+  };
+  V.profil = () => `<h2>Mes coordonnées</h2><div class="card mb" style="margin-top:14px">
+    ${[["Nom", `${me.prenom || ""} ${me.nom || ""}`], ["Téléphone", me.tel], ["E-mail", me.email], ["Adresse", me.adresse], ["Contact d'urgence", me.urgence], ["Inscrit depuis", fd(me.inscription)], ["Cotisation", me.cotisation + (me.cotisationEcheance ? " (jusqu'au " + fd(me.cotisationEcheance) + ")" : "")], ["Assurance", me.assurance ? "jusqu'au " + fd(me.assurance) : "—"]].map(([k, v]) => `<p style="margin:0"><span class="small mute">${k}</span><br>${esc(v || "—")}</p>`).join("")}
+    <p class="small mute">Une erreur ? Préviens Seb, il la corrigera dans ta fiche.</p></div>`;
+
+  function render() {
+    if (!me) { $("main").innerHTML = '<p class="empty">Chargement de ta fiche…</p>'; return; }
+    let v = location.hash.slice(1) || "accueil";
+    if (!V[v]) v = "accueil";
+    document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + v));
+    const a = document.activeElement;
+    if (a && $("main").contains(a) && a.tagName === "TEXTAREA" && a.value) return; // ne pas effacer un message en cours
+    $("main").innerHTML = V[v]();
+    if (v === "messages") Object.values(msgs).filter((m) => m.de !== "eleve" && !m.lu).forEach((m) => api.update("messages", m.id, { lu: true }));
+  }
+  addEventListener("hashchange", render);
+  document.addEventListener("submit", (ev) => {
+    if (ev.target.id !== "dem") return;
+    ev.preventDefault();
+    const t = $("d_txt").value.trim();
+    if (!t) return;
+    api.add("messages", { eleveId, de: "eleve", type: "Demande", texte: t, date: today(), lu: false, cree: new Date().toISOString(), uid });
+    $("d_txt").value = "";
+    toast("Message envoyé à Seb");
+    render();
+  });
+  document.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-st]");
+    if (!b) return;
+    const s = stages[b.dataset.st];
+    const ins = (s.inscrits || []).includes(eleveId);
+    api.update("stages", s.id, { inscrits: ins ? api.arrayRemove(eleveId) : api.arrayUnion(eleveId) });
+    toast(ins ? "Désinscription enregistrée" : "Inscription enregistrée");
+  });
+  render();
+}

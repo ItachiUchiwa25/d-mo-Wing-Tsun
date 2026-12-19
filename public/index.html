@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wing Tsun Loverval</title>
+<meta name="theme-color" content="#9e1219">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wing Tsun">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+<style>
+body{padding-bottom:env(safe-area-inset-bottom)}
+header{padding-top:env(safe-area-inset-top)}
+.auth{max-width:420px;margin:8vh auto;padding:0 16px}
+.auth .card{display:grid;gap:14px}
+.hd .tools{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.hd .tools button{background:transparent;color:#fff;border-color:#fff8;min-height:38px}
+.err{color:var(--bad);font-weight:600;min-height:1.5em;margin:0}
+.msgc{border-left:4px solid var(--red)}
+.msgc.lu{border-left-color:var(--line)}
+</style>
+<script src="/firebase-config.js"></script>
+</head>
+<body>
+<div id="ban" class="banner" hidden></div>
+<div id="offban" class="banner" hidden>Hors ligne : tout ce que vous saisissez est gardé sur le téléphone et sera synchronisé automatiquement au retour du réseau.</div>
+<header>
+ <div class="hd">
+  <svg class="logo" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="28" fill="none" stroke="#fff" stroke-width="3"/><path d="M30 2a28 28 0 0 1 0 56a14 14 0 0 1 0-28a14 14 0 0 0 0-28z" fill="#fff"/><circle cx="30" cy="16" r="4" fill="#9e1219"/><circle cx="30" cy="44" r="4" fill="#fff"/></svg>
+  <div><h1 id="clubName">Wing Tsun Loverval</h1><p id="sub">Application du club</p></div>
+  <div class="tools" id="tools" hidden><button id="btnNotif" type="button">Activer les notifications</button><button id="btnOut" type="button">Déconnexion</button></div>
+ </div>
+ <nav id="nav"></nav>
+</header>
+<main id="main"><p class="empty">Chargement…</p></main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

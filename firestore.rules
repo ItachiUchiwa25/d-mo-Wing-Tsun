@@ -1,0 +1,66 @@
+rules_version = '2';
+// Qui peut lire et écrire quoi.
+// - Le professeur (users/{uid}.role == "prof") gère tout.
+// - Un élève lit uniquement sa fiche, ses messages, les stages, les techniques et l'horaire du club.
+// - Les notes pédagogiques, les cours et le matériel restent réservés au professeur.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function userDoc() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function hasUser() { return signedIn() && exists(userDoc()); }
+    function isProf() { return hasUser() && get(userDoc()).data.role == "prof"; }
+    function myEleve() { return hasUser() && get(userDoc()).data.role == "eleve" ? get(userDoc()).data.eleveId : null; }
+    function onlyChanged(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+
+    match /users/{uid} {
+      allow read: if (signedIn() && request.auth.uid == uid) || isProf();
+      // Un élève relie son compte à sa fiche avec le code d'accès donné par Seb.
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.role == "eleve"
+        && request.resource.data.keys().hasOnly(["role", "eleveId", "code", "email", "fcmTokens"])
+        && exists(/databases/$(database)/documents/invitations/$(request.resource.data.code))
+        && get(/databases/$(database)/documents/invitations/$(request.resource.data.code)).data.eleveId == request.resource.data.eleveId;
+      allow update: if (signedIn() && request.auth.uid == uid && onlyChanged(["fcmTokens"])) || isProf();
+      allow delete: if isProf();
+    }
+
+    match /invitations/{code} {
+      allow get: if signedIn();
+      allow list, write: if isProf();
+    }
+
+    match /eleves/{id} {
+      allow read: if isProf() || myEleve() == id;
+      allow write: if isProf();
+    }
+
+    match /notes/{id} { allow read, write: if isProf(); }
+    match /cours/{id} { allow read, write: if isProf(); }
+    match /materiel/{id} { allow read, write: if isProf(); }
+
+    match /techniques/{id} {
+      allow read: if signedIn();
+      allow write: if isProf();
+    }
+    match /config/{id} {
+      allow read: if signedIn();
+      allow write: if isProf();
+    }
+
+    match /stages/{id} {
+      allow read: if signedIn();
+      allow create, delete: if isProf();
+      // L'élève peut seulement s'ajouter ou se retirer de la liste des inscrits.
+      allow update: if isProf() || (myEleve() != null && onlyChanged(["inscrits"])
+        && request.resource.data.inscrits.toSet().difference(resource.data.get("inscrits", []).toSet()).hasOnly([myEleve()])
+        && resource.data.get("inscrits", []).toSet().difference(request.resource.data.inscrits.toSet()).hasOnly([myEleve()]));
+    }
+
+    match /messages/{id} {
+      allow read: if isProf() || (myEleve() != null && resource.data.eleveId == myEleve());
+      allow create: if isProf() || (myEleve() != null && request.resource.data.eleveId == myEleve() && request.resource.data.de == "eleve");
+      allow update: if isProf() || (myEleve() != null && resource.data.eleveId == myEleve() && onlyChanged(["lu"]));
+      allow delete: if isProf();
+    }
+  }
+}
