@@ -43,6 +43,12 @@ L'adresse de l'appli s'affiche à la fin (par exemple `https://wing-tsun-loverva
 
 > Les notifications et les rappels automatiques (dossier `functions/`) demandent le forfait **Blaze** de Firebase (paiement à l'usage). Pour un club de cette taille, cela reste dans la partie gratuite, mais Google demande une carte. Sans Blaze, déployez seulement l'appli et les règles : `firebase deploy --only hosting,firestore`. Tout fonctionne alors, sauf les notifications.
 
+### 2 bis. Ou mise en ligne automatique depuis GitHub (sans rien installer)
+1. Console Firebase > roue dentée > **Paramètres du projet** > onglet **Comptes de service** > **Générer une nouvelle clé privée**. Un fichier `.json` se télécharge.
+2. GitHub > le dépôt > **Settings** > **Secrets and variables** > **Actions** > **New repository secret**. Nom : `FIREBASE_SERVICE_ACCOUNT`. Valeur : tout le contenu du fichier `.json` (ouvrez-le avec le Bloc-notes, copiez tout).
+3. GitHub > onglet **Actions** > « Mise en ligne Firebase » > **Run workflow**. Ensuite, chaque modification de `main` remet l'appli en ligne toute seule.
+4. Supprimez le fichier `.json` de votre ordinateur : il donne accès au projet.
+
 ### 3. Créer le compte du professeur
 1. Ouvrir l'appli, choisir **Entrée élève** > « Première fois ? Créer mon compte » et créer le compte de Seb **sans code**.
 2. L'appli affiche un écran « Entrez votre code d'accès » avec un **identifiant**. Le copier.

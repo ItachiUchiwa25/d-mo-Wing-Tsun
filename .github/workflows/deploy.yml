@@ -1,0 +1,28 @@
+# Met l'appli en ligne sur Firebase à chaque modification de la branche main (ou à la demande, onglet Actions).
+# Il faut un secret FIREBASE_SERVICE_ACCOUNT : la clé JSON du compte de service Firebase (voir le README).
+name: Mise en ligne Firebase
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Clé du compte de service
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SA" ]; then echo "::error::Ajoutez le secret FIREBASE_SERVICE_ACCOUNT (voir le README)"; exit 1; fi
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+      - name: Déploiement (appli + règles de la base)
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+        run: npx -y firebase-tools@latest deploy --only hosting,firestore --project wing-tsun-loverval --non-interactive
+      - name: Nettoyage
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json"
