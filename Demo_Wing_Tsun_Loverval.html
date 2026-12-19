@@ -1,0 +1,1412 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wing Tsun Club – Démonstration Interactive</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js pour des graphiques fluides -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Police Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        wtDark: '#111318',
+                        wtCard: '#1A1D24',
+                        wtRed: '#D62828',
+                        wtRedHover: '#b91c1c',
+                        wtRedSoft: '#fef2f2'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f4f4f6; }
+        /* Curseurs épurés */
+        input[type="range"] {
+            accent-color: #D62828;
+        }
+        /* Animation douce pour les notifications (toasts) */
+        @keyframes toastIn {
+            from { opacity: 0; transform: translate(-50%, 16px) scale(0.96); }
+            to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+        }
+        .toast-anim { animation: toastIn 0.22s ease-out forwards; }
+        /* Hide scrollbar on horizontal pills */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="text-zinc-900 min-h-screen flex flex-col items-center pb-24">
+
+    <!-- =========================================================== -->
+    <!-- BANDEAU DISCRET DE DÉMONSTRATION + SÉLECTEUR PROF / ÉLÈVE   -->
+    <!-- =========================================================== -->
+    <header class="sticky top-0 z-40 w-full bg-wtDark text-white shadow-lg border-b border-zinc-800/80">
+        <div class="max-w-md mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-xl bg-wtRed flex items-center justify-center font-extrabold text-xs tracking-tight shadow-sm shrink-0">
+                    WT
+                </div>
+                <div class="truncate">
+                    <div class="text-xs font-extrabold tracking-tight leading-tight flex items-center gap-1.5">
+                        Wing Tsun Club
+                        <span class="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300">Démo</span>
+                    </div>
+                    <p class="text-[10px] text-zinc-400 truncate">Présentation pour Seb</p>
+                </div>
+            </div>
+
+            <!-- Sélecteur Prof / Élève -->
+            <div class="flex bg-zinc-800/90 p-0.5 rounded-xl shrink-0 border border-zinc-700/60">
+                <button id="switchProfBtn" onclick="switchRole('prof')"
+                    class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all bg-wtRed text-white shadow-sm">
+                    Prof (Seb)
+                </button>
+                <button id="switchStudentBtn" onclick="switchRole('student')"
+                    class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all text-zinc-300 hover:text-white">
+                    Élève
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Conteneur mobile-first centré -->
+    <main class="w-full max-w-md px-3.5 pt-4 flex-1">
+
+        <!-- ======================================================= -->
+        <!-- VUE 1 : ESPACE PROFESSEUR (SEB)                         -->
+        <!-- ======================================================= -->
+        <div id="roleProfView" class="space-y-4">
+
+            <!-- ONGLET 1 : ACCUEIL / TABLEAU DE BORD -->
+            <section id="profTabHome" class="space-y-3.5">
+                <!-- Carte d'accueil anthracite -->
+                <div class="bg-wtDark text-white rounded-3xl p-5 shadow-md relative overflow-hidden">
+                    <div class="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-wtRed/25 blur-2xl pointer-events-none"></div>
+                    <div class="relative">
+                        <p class="text-[11px] font-medium text-zinc-400">Bonjour Seb,</p>
+                        <h2 class="text-lg font-extrabold tracking-tight mt-0.5">Votre école en un coup d'œil</h2>
+
+                        <div class="grid grid-cols-3 gap-2 mt-4">
+                            <div class="bg-white/10 backdrop-blur-sm rounded-2xl p-2.5 text-center border border-white/10">
+                                <div id="dashActiveStudents" class="text-lg font-extrabold text-white">6</div>
+                                <div class="text-[10px] text-zinc-300 leading-tight mt-0.5">Élèves<br>actifs</div>
+                            </div>
+                            <div class="bg-white/10 backdrop-blur-sm rounded-2xl p-2.5 text-center border border-white/10">
+                                <div class="text-lg font-extrabold text-emerald-400">85%</div>
+                                <div class="text-[10px] text-zinc-300 leading-tight mt-0.5">Assiduité<br>du mois</div>
+                            </div>
+                            <div class="bg-white/10 backdrop-blur-sm rounded-2xl p-2.5 text-center border border-white/10">
+                                <div id="dashStageCount" class="text-lg font-extrabold text-red-400">3</div>
+                                <div class="text-[10px] text-zinc-300 leading-tight mt-0.5">Inscrits<br>au stage</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Prochain cours -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-zinc-200/80 flex items-center justify-between gap-3">
+                    <div>
+                        <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 mb-1">Prochain cours</span>
+                        <h3 class="text-sm font-extrabold text-zinc-900">Lundi 20h00 – 22h00</h3>
+                        <p class="text-xs text-zinc-500 mt-0.5">Séance collective • 2h00</p>
+                    </div>
+                    <button onclick="openProfTab('presence')" class="px-3.5 py-2.5 rounded-xl bg-wtDark text-white text-xs font-bold hover:bg-zinc-800 transition shrink-0">
+                        Faire l'appel
+                    </button>
+                </div>
+
+                <!-- Prochain stage & alerte rappel -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-zinc-200/80">
+                    <div class="flex items-start justify-between gap-2 mb-2">
+                        <div>
+                            <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-red-50 text-wtRed border border-red-200/70 mb-1">
+                                Prochain stage
+                            </span>
+                            <h3 class="text-sm font-extrabold text-zinc-900">Stage du 23 novembre 2027</h3>
+                            <p class="text-xs text-zinc-500 mt-0.5">10h00 – 16h00 • Salle principale</p>
+                        </div>
+                        <button onclick="openProfTab('agenda')" class="text-xs font-bold text-wtRed hover:underline shrink-0 pt-1">Voir →</button>
+                    </div>
+
+                    <div class="mt-3 pt-3 border-t border-zinc-100 flex items-center justify-between text-xs">
+                        <span class="inline-flex items-center gap-1.5 text-emerald-700 font-semibold">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                            Rappels auto activés (J-30 / J-7 / J-1)
+                        </span>
+                        <span id="dashStagePlaces" class="font-bold text-zinc-700">3 / 20</span>
+                    </div>
+                </div>
+
+                <!-- Raccourcis rapides -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button onclick="openProfTab('prepa')" class="bg-white rounded-2xl p-3.5 text-left shadow-sm border border-zinc-200/80 hover:border-wtRed/40 transition">
+                        <div class="w-8 h-8 rounded-xl bg-red-50 text-wtRed flex items-center justify-center mb-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z"/></svg>
+                        </div>
+                        <div class="text-xs font-extrabold text-zinc-900">Préparer un cours</div>
+                        <div class="text-[11px] text-zinc-500 mt-0.5">Répartir les 2h</div>
+                    </button>
+                    <button onclick="openProfTab('stats')" class="bg-white rounded-2xl p-3.5 text-left shadow-sm border border-zinc-200/80 hover:border-wtRed/40 transition">
+                        <div class="w-8 h-8 rounded-xl bg-zinc-100 text-zinc-800 flex items-center justify-center mb-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/><path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/></svg>
+                        </div>
+                        <div class="text-xs font-extrabold text-zinc-900">Voir mes stats</div>
+                        <div class="text-[11px] text-zinc-500 mt-0.5">Bilan trimestriel</div>
+                    </button>
+                </div>
+            </section>
+
+            <!-- ONGLET 2 : PRÉSENCES & FICHES ÉLÈVES -->
+            <section id="profTabPresence" class="hidden space-y-3">
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-zinc-200/80">
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                        <div>
+                            <h2 class="text-base font-extrabold text-zinc-900">Présences & Fiches</h2>
+                            <p class="text-[11px] text-zinc-500">Touchez un élève pour ouvrir sa fiche</p>
+                        </div>
+                        <input id="presenceDate" type="date" class="text-[11px] font-semibold bg-zinc-100 border border-zinc-200 rounded-xl px-2.5 py-2 text-zinc-800 focus:outline-none focus:ring-2 focus:ring-wtRed">
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2 pt-2 border-t border-zinc-100">
+                        <div class="bg-emerald-50 border border-emerald-200/70 rounded-xl py-2 text-center">
+                            <div id="cntPresent" class="text-base font-extrabold text-emerald-700">0</div>
+                            <div class="text-[10px] font-semibold text-emerald-800">Présents</div>
+                        </div>
+                        <div class="bg-amber-50 border border-amber-200/70 rounded-xl py-2 text-center">
+                            <div id="cntExcused" class="text-base font-extrabold text-amber-700">0</div>
+                            <div class="text-[10px] font-semibold text-amber-800">Excusés</div>
+                        </div>
+                        <div class="bg-red-50 border border-red-200/70 rounded-xl py-2 text-center">
+                            <div id="cntAbsent" class="text-base font-extrabold text-red-700">0</div>
+                            <div class="text-[10px] font-semibold text-red-800">Absents</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Liste des élèves -->
+                <div id="studentsList" class="space-y-2.5"></div>
+
+                <button onclick="savePresence()" class="w-full py-3.5 rounded-2xl bg-wtRed hover:bg-wtRedHover text-white font-bold text-sm shadow-sm active:scale-[0.99] transition">
+                    Enregistrer l'appel du jour
+                </button>
+            </section>
+
+            <!-- ONGLET 3 : PRÉPARATION DE COURS -->
+            <section id="profTabPrepa" class="hidden space-y-3">
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-zinc-200/80">
+                    <div class="flex items-start justify-between gap-2 mb-3">
+                        <div>
+                            <h2 class="text-base font-extrabold text-zinc-900">Préparer une séance</h2>
+                            <p class="text-[11px] text-zinc-500">Répartissez les 2h (120 min) par thème</p>
+                        </div>
+                        <input id="prepDate" type="date" class="text-[11px] font-semibold bg-zinc-100 border border-zinc-200 rounded-xl px-2.5 py-1.5 text-zinc-800">
+                    </div>
+
+                    <!-- Jauge 120 min -->
+                    <div class="flex items-center justify-between text-xs mb-1.5">
+                        <span class="font-semibold text-zinc-600">Temps total planifié</span>
+                        <span id="prepTotalBadge" class="font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">120 / 120 min</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-zinc-100 rounded-full overflow-hidden mb-4">
+                        <div id="prepTotalBar" class="h-full bg-emerald-600 transition-all duration-300" style="width: 100%"></div>
+                    </div>
+
+                    <!-- Curseurs par thème -->
+                    <div id="prepSliders" class="space-y-3.5"></div>
+
+                    <div class="mt-4 pt-3 border-t border-zinc-100">
+                        <label class="block text-xs font-bold text-zinc-700 mb-1.5">Note pour la séance</label>
+                        <textarea id="prepNote" rows="2" placeholder="Ex : Focus sur le relâchement des épaules en Chi Sao..." class="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-wtRed"></textarea>
+                    </div>
+
+                    <button onclick="saveSession()" class="mt-4 w-full py-3.5 rounded-2xl bg-wtRed hover:bg-wtRedHover text-white font-bold text-sm shadow-sm active:scale-[0.99] transition">
+                        Enregistrer la séance
+                    </button>
+                </div>
+            </section>
+
+            <!-- ONGLET 4 : STATISTIQUES -->
+            <section id="profTabStats" class="hidden space-y-3">
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-zinc-200/80">
+                    <div class="flex items-center justify-between mb-3">
+                        <div>
+                            <h2 class="text-base font-extrabold text-zinc-900">Bilan du trimestre</h2>
+                            <p class="text-[11px] text-zinc-500">Mis à jour dès qu'une séance est enregistrée</p>
+                        </div>
+                    </div>
+
+                    <div class="relative w-full max-w-[230px] mx-auto h-[210px]">
+                        <canvas id="profStatsChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Phrase d'analyse automatique -->
+                <div class="bg-wtDark text-white rounded-2xl p-4 shadow-sm flex items-start gap-3">
+                    <div class="w-8 h-8 rounded-xl bg-wtRed/25 border border-wtRed/40 flex items-center justify-center shrink-0 mt-0.5 text-sm">
+                        💡
+                    </div>
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-red-400 mb-0.5">Analyse automatique</div>
+                        <p id="autoAnalysisText" class="text-xs text-zinc-200 leading-relaxed"></p>
+                    </div>
+                </div>
+
+                <!-- Détail en barres -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-zinc-200/80">
+                    <h3 class="text-xs font-bold text-zinc-700 uppercase tracking-wider mb-3">Répartition détaillée</h3>
+                    <div id="statsBarsContainer" class="space-y-2.5"></div>
+                </div>
+            </section>
+
+            <!-- ONGLET 5 : STAGES & AGENDA -->
+            <section id="profTabAgenda" class="hidden space-y-3">
+                <!-- Calendrier hebdomadaire des cours (Lundi & Jeudi 20h-22h) -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-zinc-200/80 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 class="text-sm font-extrabold text-zinc-900">Calendrier des cours</h2>
+                            <p class="text-[11px] text-zinc-500">2 cours / semaine • 2h00</p>
+                        </div>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-700">Lun & Jeu</span>
+                    </div>
+                    <div id="profWeeklySchedule" class="grid grid-cols-2 gap-2"></div>
+                </div>
+
+                <div class="flex items-center justify-between px-0.5 pt-1">
+                    <div>
+                        <h2 class="text-base font-extrabold text-zinc-900">Stages & Événements</h2>
+                        <p class="text-[11px] text-zinc-500">Suivi des inscriptions en direct</p>
+                    </div>
+                    <button onclick="openEventModal()" class="px-3 py-2 rounded-xl bg-wtRed hover:bg-wtRedHover text-white text-xs font-bold shadow-sm transition">
+                        + Nouvel événement
+                    </button>
+                </div>
+
+                <div id="profEventsList" class="space-y-3"></div>
+            </section>
+        </div>
+
+        <!-- ======================================================= -->
+        <!-- VUE 2 : ESPACE ÉLÈVE (DANIEL DORÉ)                      -->
+        <!-- ======================================================= -->
+        <div id="roleStudentView" class="hidden space-y-4">
+
+            <!-- Ma progression -->
+            <section class="bg-wtDark text-white rounded-3xl p-5 shadow-md relative overflow-hidden">
+                <div class="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-wtRed/25 blur-2xl pointer-events-none"></div>
+                <div class="relative flex items-center gap-3.5">
+                    <div class="w-13 h-13 w-12 h-12 rounded-2xl bg-wtRed flex items-center justify-center font-extrabold text-base shadow">
+                        DD
+                    </div>
+                    <div>
+                        <h2 class="text-base font-extrabold leading-tight">Daniel Doré</h2>
+                        <p class="text-xs text-zinc-300 mt-0.5">3e grade élève • Club Wing Tsun</p>
+                    </div>
+                </div>
+
+                <div class="relative mt-5">
+                    <div class="flex justify-between text-xs mb-1.5">
+                        <span class="text-zinc-300">Progression vers le <strong class="text-white">4e grade</strong></span>
+                        <span class="font-extrabold text-white">36 / 50 h</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-zinc-700 rounded-full overflow-hidden">
+                        <div class="h-full bg-wtRed rounded-full transition-all duration-500" style="width: 72%"></div>
+                    </div>
+                    <div class="flex items-center justify-between mt-2 text-[11px] text-zinc-400">
+                        <span>Encore 14 heures de cours</span>
+                        <span class="text-emerald-400 font-bold">86% présence ce mois</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Objectif & retour du prof (en direct) -->
+            <section id="studentCoachCard" class="bg-red-50 border border-red-200/80 rounded-2xl p-4 shadow-sm space-y-2"></section>
+
+            <!-- Ma progression par thème (stats élève) -->
+            <section class="bg-white rounded-2xl p-4 shadow-sm border border-zinc-200/80 space-y-3">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="text-sm font-extrabold text-zinc-900">Ma progression par thème</h3>
+                        <p class="text-[11px] text-zinc-500">Suivi personnel mis à jour par Seb</p>
+                    </div>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-700">Stats perso</span>
+                </div>
+                <div id="studentThemesProgress" class="space-y-2.5"></div>
+            </section>
+
+            <!-- Souhait de l'élève envoyé à Seb -->
+            <section class="bg-white rounded-2xl p-4 shadow-sm border border-zinc-200/80 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="text-sm font-extrabold text-zinc-900">Envie de travailler un point ?</h3>
+                        <p class="text-[11px] text-zinc-500">Ton message s'affiche directement sur la fiche de Seb</p>
+                    </div>
+                </div>
+                <textarea id="studentWishInput" rows="2" placeholder="Ex : J'aimerais revoir le Chi Sao et les déplacements..." class="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-wtRed"></textarea>
+                <button onclick="sendStudentWish()" class="w-full py-2.5 rounded-xl bg-wtDark hover:bg-zinc-800 text-white font-bold text-xs transition">
+                    Envoyer ma demande à Seb
+                </button>
+            </section>
+
+            <!-- Prochains cours & Stages (synchronisé en direct avec le prof) -->
+            <section class="space-y-2.5">
+                <h3 class="text-sm font-extrabold text-zinc-900 px-0.5">Calendrier des cours (Lun & Jeu)</h3>
+                <div id="studentWeeklySchedule" class="grid grid-cols-2 gap-2"></div>
+            </section>
+
+            <section class="space-y-2.5">
+                <h3 class="text-sm font-extrabold text-zinc-900 px-0.5">Stages & Événements</h3>
+                <div id="studentEventsList" class="space-y-2.5"></div>
+            </section>
+
+            <!-- Thèmes récemment vus -->
+            <section class="space-y-2.5">
+                <h3 class="text-sm font-extrabold text-zinc-900 px-0.5">Thèmes récemment vus</h3>
+                <div id="studentRecentCourses" class="space-y-2.5"></div>
+            </section>
+
+            <!-- Mes coordonnées (côté élève) -->
+            <section class="bg-white rounded-2xl p-4 shadow-sm border border-zinc-200/80 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-extrabold text-zinc-900">Mes coordonnées</h3>
+                    <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70">À jour</span>
+                </div>
+                <div id="studentOwnProfile" class="text-xs text-zinc-600 space-y-1.5"></div>
+            </section>
+        </div>
+
+    </main>
+
+    <!-- =========================================================== -->
+    <!-- BARRE DE NAVIGATION BASSE (VUE PROFESSEUR)                  -->
+    <!-- =========================================================== -->
+    <nav id="profBottomNav" class="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-zinc-200/90 shadow-lg">
+        <div class="max-w-md mx-auto grid grid-cols-5 px-2 py-1.5 gap-1">
+            <button id="navHome" onclick="openProfTab('home')" class="nav-btn flex flex-col items-center py-1.5 rounded-xl text-wtRed transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5.5v-6.5h-5V21H4a1 1 0 01-1-1v-9.5z"/></svg>
+                <span class="text-[10px] font-bold mt-0.5">Accueil</span>
+            </button>
+            <button id="navPresence" onclick="openProfTab('presence')" class="nav-btn flex flex-col items-center py-1.5 rounded-xl text-zinc-500 hover:text-zinc-900 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span class="text-[10px] font-bold mt-0.5">Présences</span>
+            </button>
+            <button id="navPrepa" onclick="openProfTab('prepa')" class="nav-btn flex flex-col items-center py-1.5 rounded-xl text-zinc-500 hover:text-zinc-900 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z"/></svg>
+                <span class="text-[10px] font-bold mt-0.5">Prépa</span>
+            </button>
+            <button id="navStats" onclick="openProfTab('stats')" class="nav-btn flex flex-col items-center py-1.5 rounded-xl text-zinc-500 hover:text-zinc-900 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/><path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/></svg>
+                <span class="text-[10px] font-bold mt-0.5">Stats</span>
+            </button>
+            <button id="navAgenda" onclick="openProfTab('agenda')" class="nav-btn flex flex-col items-center py-1.5 rounded-xl text-zinc-500 hover:text-zinc-900 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                <span class="text-[10px] font-bold mt-0.5">Agenda</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- =========================================================== -->
+    <!-- MODALE : NOUVEL ÉVÉNEMENT / STAGE                           -->
+    <!-- =========================================================== -->
+    <div id="eventModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-3.5">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-extrabold text-zinc-900">Ajouter un stage / événement</h3>
+                <button onclick="closeEventModal()" class="w-8 h-8 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-600 font-bold text-sm">✕</button>
+            </div>
+            <div class="space-y-2.5 text-xs">
+                <div>
+                    <label class="block text-[10px] font-bold text-zinc-500 mb-0.5">Titre de l'événement</label>
+                    <input id="newEvtTitle" type="text" placeholder="Ex : Stage Chi Sao & Self-défense" class="w-full rounded-xl border border-zinc-200 px-3 py-2.5 font-semibold focus:outline-none focus:ring-2 focus:ring-wtRed">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-[10px] font-bold text-zinc-500 mb-0.5">Date</label>
+                        <input id="newEvtDate" type="date" class="w-full rounded-xl border border-zinc-200 px-3 py-2.5 font-semibold focus:outline-none focus:ring-2 focus:ring-wtRed">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-zinc-500 mb-0.5">Tarif</label>
+                        <input id="newEvtPrice" type="text" placeholder="Ex : 35 €" class="w-full rounded-xl border border-zinc-200 px-3 py-2.5 font-semibold focus:outline-none focus:ring-2 focus:ring-wtRed">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-zinc-500 mb-0.5">Lieu</label>
+                    <input id="newEvtLoc" type="text" placeholder="Ex : Salle principale" class="w-full rounded-xl border border-zinc-200 px-3 py-2.5 font-semibold focus:outline-none focus:ring-2 focus:ring-wtRed">
+                </div>
+            </div>
+            <div class="flex gap-2 pt-1">
+                <button onclick="closeEventModal()" class="flex-1 py-3 rounded-2xl bg-zinc-100 text-zinc-700 font-bold text-xs">Annuler</button>
+                <button onclick="createEvent()" class="flex-1 py-3 rounded-2xl bg-wtRed hover:bg-wtRedHover text-white font-bold text-xs shadow-sm">Créer l'événement</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================== -->
+    <!-- MODALE : FICHE ÉLÈVE EN 2 PARTIES                           -->
+    <!-- =========================================================== -->
+    <div id="studentModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full max-w-md max-h-[90vh] flex flex-col rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden">
+            <!-- En-tête de la fiche -->
+            <div class="bg-wtDark text-white p-4 pb-3 shrink-0">
+                <div class="flex items-start justify-between">
+                    <div class="flex items-center gap-3">
+                        <div id="mAvatar" class="w-11 h-11 rounded-2xl bg-wtRed text-white flex items-center justify-center font-extrabold text-sm shadow">DD</div>
+                        <div>
+                            <h3 id="mName" class="text-base font-extrabold leading-tight">Daniel Doré</h3>
+                            <p id="mGrade" class="text-xs font-semibold text-red-300 mt-0.5">3e grade élève</p>
+                        </div>
+                    </div>
+                    <button onclick="closeStudentModal()" class="w-8 h-8 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold text-sm transition">✕</button>
+                </div>
+
+                <!-- Sélecteur des 2 parties -->
+                <div class="grid grid-cols-2 gap-1.5 bg-wtCard p-1 rounded-xl mt-3.5 border border-zinc-700/70">
+                    <button id="mTabInfoBtn" onclick="switchStudentModalTab('info')"
+                        class="py-2 rounded-lg text-xs font-bold transition bg-wtRed text-white shadow-sm">
+                        Fiche Élève
+                    </button>
+                    <button id="mTabTrackingBtn" onclick="switchStudentModalTab('tracking')"
+                        class="py-2 rounded-lg text-xs font-bold transition text-zinc-300 hover:text-white">
+                        Suivi de cours
+                    </button>
+                </div>
+            </div>
+
+            <!-- Contenu scrollable -->
+            <div class="p-4 overflow-y-auto flex-1 space-y-4">
+
+                <!-- PARTIE 1 : FICHE ÉLÈVE (Infos personnelles & administratives) -->
+                <div id="mTabInfo" class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Infos personnelles & club</span>
+                        <button id="mEditToggleBtn" onclick="toggleEditStudentInfo()" class="text-xs font-bold text-wtRed hover:underline">
+                            Modifier les infos
+                        </button>
+                    </div>
+
+                    <!-- Mode lecture -->
+                    <div id="mInfoView" class="space-y-2.5 text-xs">
+                        <div class="bg-zinc-50 border border-zinc-200/80 rounded-2xl p-3 space-y-2">
+                            <div class="flex justify-between gap-2"><span class="text-zinc-500">Téléphone</span><span id="vPhone" class="font-bold text-zinc-900"></span></div>
+                            <div class="flex justify-between gap-2"><span class="text-zinc-500">E-mail</span><span id="vEmail" class="font-bold text-zinc-900 text-right truncate"></span></div>
+                            <div class="flex justify-between gap-2"><span class="text-zinc-500 shrink-0">Adresse</span><span id="vAddress" class="font-semibold text-zinc-800 text-right"></span></div>
+                            <div class="flex justify-between gap-2"><span class="text-zinc-500">Naissance</span><span id="vBirth" class="font-semibold text-zinc-800"></span></div>
+                        </div>
+
+                        <div class="bg-zinc-50 border border-zinc-200/80 rounded-2xl p-3 space-y-2">
+                            <div class="flex justify-between gap-2"><span class="text-zinc-500">Contact d'urgence</span><span id="vEmergency" class="font-bold text-zinc-900 text-right"></span></div>
+                            <div class="flex justify-between gap-2"><span class="text-zinc-500">Inscription</span><span id="vJoined" class="font-semibold text-zinc-800"></span></div>
+                            <div class="flex justify-between gap-2 items-center"><span class="text-zinc-500">Cotisation / Assur.</span><span id="vDues" class="font-bold text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800"></span></div>
+                            <div class="flex justify-between gap-2"><span class="text-zinc-500">Dernier passage</span><span id="vLastExam" class="font-semibold text-zinc-800"></span></div>
+                        </div>
+
+                        <div class="bg-amber-50/80 border border-amber-200/80 rounded-2xl p-3">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-amber-800 mb-1">Infos médicales / utiles</div>
+                            <p id="vMedical" class="text-xs text-amber-950 font-medium leading-relaxed"></p>
+                        </div>
+                    </div>
+
+                    <!-- Mode édition -->
+                    <div id="mInfoEdit" class="hidden space-y-2.5 text-xs">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[10px] font-bold text-zinc-500 mb-0.5">Prénom & Nom</label>
+                                <input id="eName" type="text" class="w-full rounded-xl border border-zinc-200 px-2.5 py-2 font-semibold focus:outline-none focus:ring-2 focus:ring-wtRed">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-zinc-500 mb-0.5">Téléphone</label>
+                                <input id="ePhone" type="text" class="w-full rounded-xl border border-zinc-200 px-2.5 py-2 font-semibold focus:outline-none focus:ring-2 focus:ring-wtRed">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-zinc-500 mb-0.5">Adresse e-mail</label>
+                            <input id="eEmail" type="email" class="w-full rounded-xl border border-zinc-200 px-2.5 py-2 font-semibold focus:outline-none focus:ring-2 focus:ring-wtRed">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-zinc-500 mb-0.5">Adresse postale complète</label>
+                            <input id="eAddress" type="text" class="w-full rounded-xl border border-zinc-200 px-2.5 py-2 font-semibold focus:outline-none focus:ring-2 focus:ring-wtRed">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[10px] font-bold text-zinc-500 mb-0.5">Date de naissance / Âge</label>
+                                <input id="eBirth" type="text" class="w-full rounded-xl border border-zinc-200 px-2.5 py-2 font-semibold focus:outline-none focus:ring-2 focus:ring-wtRed">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-zinc-500 mb-0.5">Statut cotisation</label>
+                                <select id="eDues" class="w-full rounded-xl border border-zinc-200 px-2.5 py-2 font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-wtRed">
+                                    <option value="À jour">À jour</option>
+                                    <option value="En attente">En attente</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-zinc-500 mb-0.5">Contact d'urgence (nom + tél)</label>
+                            <input id="eEmergency" type="text" class="w-full rounded-xl border border-zinc-200 px-2.5 py-2 font-semibold focus:outline-none focus:ring-2 focus:ring-wtRed">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[10px] font-bold text-zinc-500 mb-0.5">Grade actuel</label>
+                                <input id="eGrade" type="text" class="w-full rounded-xl border border-zinc-200 px-2.5 py-2 font-semibold focus:outline-none focus:ring-2 focus:ring-wtRed">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-zinc-500 mb-0.5">Dernier passage</label>
+                                <input id="eLastExam" type="text" class="w-full rounded-xl border border-zinc-200 px-2.5 py-2 font-semibold focus:outline-none focus:ring-2 focus:ring-wtRed">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-zinc-500 mb-0.5">Infos médicales / blessures</label>
+                            <textarea id="eMedical" rows="2" class="w-full rounded-xl border border-zinc-200 px-2.5 py-2 font-medium focus:outline-none focus:ring-2 focus:ring-wtRed"></textarea>
+                        </div>
+                        <div class="flex gap-2 pt-1">
+                            <button onclick="toggleEditStudentInfo(false)" class="flex-1 py-2.5 rounded-xl bg-zinc-100 text-zinc-700 font-bold text-xs">Annuler</button>
+                            <button onclick="saveStudentPersonalInfo()" class="flex-1 py-2.5 rounded-xl bg-wtRed hover:bg-wtRedHover text-white font-bold text-xs shadow-sm">Sauvegarder</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PARTIE 2 : SUIVI DE COURS (Progression & Pédagogie) -->
+                <div id="mTabTracking" class="hidden space-y-3.5">
+                    <!-- Barre de progression vers le grade suivant -->
+                    <div class="bg-zinc-50 border border-zinc-200/80 rounded-2xl p-3.5">
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="font-bold text-zinc-800">Progression vers le grade suivant</span>
+                            <span id="tHoursLabel" class="font-extrabold text-wtRed">36 / 50 h</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-zinc-200 rounded-full overflow-hidden">
+                            <div id="tHoursBar" class="h-full bg-wtRed rounded-full transition-all duration-500" style="width: 72%"></div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 mt-3 pt-2.5 border-t border-zinc-200/70 text-center">
+                            <div>
+                                <div id="mHours" class="text-sm font-extrabold text-zinc-900">36h</div>
+                                <div class="text-[10px] text-zinc-500">Depuis grade</div>
+                            </div>
+                            <div>
+                                <div id="mRate" class="text-sm font-extrabold text-emerald-600">86%</div>
+                                <div class="text-[10px] text-zinc-500">Assiduité</div>
+                            </div>
+                            <div>
+                                <div id="mLast" class="text-xs font-extrabold text-zinc-900 mt-0.5">16 déc.</div>
+                                <div class="text-[10px] text-zinc-500">Dernière prés.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Thèmes travaillés par l'élève -->
+                    <div class="space-y-2">
+                        <h4 class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Thèmes travaillés</h4>
+                        <div id="tThemesContainer" class="space-y-2"></div>
+                    </div>
+
+                    <!-- Historique récent des présences -->
+                    <div class="space-y-2">
+                        <h4 class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Historique récent des présences</h4>
+                        <div id="tHistoryContainer" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+
+                    <!-- Demande / souhait de l'élève -->
+                    <div class="bg-zinc-50 border border-zinc-200/80 rounded-2xl p-3 space-y-1">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Souhait de l'élève</span>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/70">Reçu de l'élève</span>
+                        </div>
+                        <p id="mStudentWish" class="text-xs font-medium text-zinc-800 leading-relaxed"></p>
+                    </div>
+
+                    <!-- Notes pédagogiques privées du prof -->
+                    <div class="space-y-1.5 pt-1">
+                        <div class="flex items-center justify-between">
+                            <label class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Notes pédagogiques (privé)</label>
+                            <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-zinc-700 cursor-pointer">
+                                <input id="mReadyExam" type="checkbox" class="rounded accent-wtRed">
+                                Prêt passage grade
+                            </label>
+                        </div>
+                        <textarea id="mNotes" rows="2" class="w-full rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs focus:outline-none focus:ring-2 focus:ring-wtRed" placeholder="Points forts, axes d'amélioration, suivi..."></textarea>
+
+                        <!-- Message & objectif partagés avec l'élève -->
+                        <div class="bg-red-50/70 border border-red-200/80 rounded-2xl p-3 space-y-2 mt-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-wtRed">Visible par l'élève</span>
+                                <span class="text-[10px] font-semibold text-zinc-500">Sync immédiate</span>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-zinc-600 mb-0.5">Prochain objectif</label>
+                                <input id="mNextGoal" type="text" class="w-full rounded-xl border border-red-200 bg-white px-2.5 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-wtRed" placeholder="Ex : Connaître la 1re forme (Siu Nim Tao)...">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-zinc-600 mb-0.5">Note du cours du jour</label>
+                                <textarea id="mLastFeedback" rows="2" class="w-full rounded-xl border border-red-200 bg-white px-2.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-wtRed" placeholder="Ex : Très bonne énergie aujourd'hui, garde le coude bas..."></textarea>
+                            </div>
+                        </div>
+
+                        <button onclick="saveStudentNote()" class="w-full py-3 rounded-2xl bg-wtDark hover:bg-zinc-800 text-white font-bold text-xs transition mt-2">
+                            Enregistrer & envoyer l'objectif
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toastBox" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-wtDark text-white px-4 py-2.5 rounded-2xl shadow-xl text-xs font-semibold border border-zinc-700/80 toast-anim whitespace-nowrap"></div>
+
+    <script>
+        // ============================================================
+        // DONNÉES DE DÉMONSTRATION (SYNCHRONISÉES PROF <-> ÉLÈVE)
+        // ============================================================
+        const students = [
+            {
+                id: 1, name: "Daniel Doré", initials: "DD", grade: "3e grade élève", status: "present",
+                phone: "0475 12 34 56", email: "daniel.dore@email.be",
+                address: "Rue de la Station 42, 6183 Trazegnies",
+                birth: "14/05/1988 (38 ans)", emergency: "Marie Doré • 0475 98 76 54",
+                joined: "10 sept. 2024", dues: "À jour", lastExam: "15 mai 2026",
+                medical: "Aucune blessure signalée. Bonne condition physique.",
+                hours: 36, targetHours: 50, rate: 86, last: "16 déc.", readyForExam: false,
+                history: [
+                    { date: "16 déc.", status: "Présent" }, { date: "12 déc.", status: "Présent" },
+                    { date: "09 déc.", status: "Présent" }, { date: "05 déc.", status: "Excusé" },
+                    { date: "02 déc.", status: "Présent" }
+                ],
+                themes: [
+                    { name: "Formes (SNT / Chum Kiu)", pct: 80 },
+                    { name: "Chi Sao", pct: 65 },
+                    { name: "Lat Sao", pct: 85 },
+                    { name: "Déplacements", pct: 70 },
+                    { name: "Applications / Sparring", pct: 75 }
+                ],
+                notes: "Très bon engagement en Lat Sao. Penser à garder le coude bas sur le Bong Sao.",
+                nextGoal: "Connaître la 1re forme (Siu Nim Tao) — on travaillera dessus au prochain cours.",
+                lastFeedback: "Très bon cours aujourd'hui ! Garde les épaules relâchées en Chi Sao.",
+                studentWish: "J'aimerais revoir la sortie d'axe et le Chi Sao au prochain cours."
+            },
+            {
+                id: 2, name: "Luigi", initials: "LU", grade: "2e grade élève", status: "present",
+                phone: "0486 45 23 11", email: "luigi.club@email.be",
+                address: "Rue de Courcelles 18, 6180 Courcelles",
+                birth: "22/03/1994 (32 ans)", emergency: "Marco • 0486 00 11 22",
+                joined: "04 janv. 2025", dues: "À jour", lastExam: "12 mars 2026",
+                medical: "R.A.S.",
+                hours: 22, targetHours: 40, rate: 90, last: "16 déc.", readyForExam: false,
+                history: [
+                    { date: "16 déc.", status: "Présent" }, { date: "12 déc.", status: "Présent" },
+                    { date: "09 déc.", status: "Présent" }
+                ],
+                themes: [
+                    { name: "Formes (SNT)", pct: 75 },
+                    { name: "Chi Sao", pct: 45 },
+                    { name: "Lat Sao", pct: 60 }
+                ],
+                notes: "Bonne progression sur Siu Nim Tao.",
+                nextGoal: "Stabiliser les déplacements avant le passage.",
+                lastFeedback: "Bon rythme sur les enchaînements."
+            },
+            {
+                id: 3, name: "Ben", initials: "BE", grade: "3e grade élève", status: "present",
+                phone: "0477 88 99 00", email: "ben.wt@email.be",
+                address: "Avenue du Parc 7, 6183 Trazegnies",
+                birth: "09/11/1991 (35 ans)", emergency: "Claire • 0477 11 22 33",
+                joined: "15 sept. 2023", dues: "À jour", lastExam: "20 juin 2026",
+                medical: "Ancienne entorse cheville gauche (gérer les appuis forts).",
+                hours: 34, targetHours: 50, rate: 80, last: "14 déc.", readyForExam: false,
+                history: [
+                    { date: "14 déc.", status: "Présent" }, { date: "09 déc.", status: "Absent" },
+                    { date: "05 déc.", status: "Présent" }
+                ],
+                themes: [
+                    { name: "Formes (SNT / Chum Kiu)", pct: 70 },
+                    { name: "Chi Sao", pct: 70 },
+                    { name: "Lat Sao", pct: 80 }
+                ],
+                notes: "Solide en sparring. Travailler la fluidité des déplacements.",
+                nextGoal: "Améliorer la fluidité en Chum Kiu.",
+                lastFeedback: "Belle intensité en sparring."
+            },
+            {
+                id: 4, name: "André", initials: "AN", grade: "1er grade élève", status: "excused",
+                phone: "0495 33 44 55", email: "andre.d@email.be",
+                address: "Rue de la Fontaine 12, 6180 Courcelles",
+                birth: "02/08/1979 (47 ans)", emergency: "Lucie • 0495 66 77 88",
+                joined: "05 oct. 2026", dues: "En attente", lastExam: "—",
+                medical: "Légère gêne à l'épaule droite à ménager sur les percussions.",
+                hours: 10, targetHours: 30, rate: 72, last: "12 déc.", readyForExam: false,
+                history: [
+                    { date: "16 déc.", status: "Excusé" }, { date: "12 déc.", status: "Présent" },
+                    { date: "09 déc.", status: "Présent" }
+                ],
+                themes: [
+                    { name: "Formes (SNT)", pct: 40 },
+                    { name: "Techniques de base", pct: 55 }
+                ],
+                notes: "Débutant motivé. Légère gêne à l'épaule droite à ménager.",
+                nextGoal: "Mémoriser le début de la 1re forme.",
+                lastFeedback: "Bon courage pour le repos, à la semaine prochaine !"
+            },
+            {
+                id: 5, name: "Jalil", initials: "JA", grade: "4e grade élève", status: "present",
+                phone: "0484 71 62 53", email: "jalil.wt@email.be",
+                address: "Rue des Écoles 3, 6183 Trazegnies",
+                birth: "19/01/1996 (30 ans)", emergency: "Karim • 0484 19 28 37",
+                joined: "02 sept. 2022", dues: "À jour", lastExam: "10 févr. 2026",
+                medical: "R.A.S.",
+                hours: 48, targetHours: 50, rate: 95, last: "16 déc.", readyForExam: true,
+                history: [
+                    { date: "16 déc.", status: "Présent" }, { date: "12 déc.", status: "Présent" },
+                    { date: "09 déc.", status: "Présent" }, { date: "05 déc.", status: "Présent" }
+                ],
+                themes: [
+                    { name: "Formes (SNT / Chum Kiu)", pct: 90 },
+                    { name: "Chi Sao", pct: 85 },
+                    { name: "Lat Sao", pct: 90 }
+                ],
+                notes: "Très assidu et prêt pour son passage de grade.",
+                nextGoal: "Révision complète pour le passage du 5e grade.",
+                lastFeedback: "Excellent contrôle et très bon rythme !"
+            }
+        ];
+
+        const weeklySchedule = [
+            { day: "Lundi", time: "20h00 – 22h00", label: "Cours collectif (2h)" },
+            { day: "Jeudi", time: "20h00 – 22h00", label: "Cours collectif (2h)" }
+        ];
+
+        const recentCourses = [
+            { date: "Jeu. 17 déc.", title: "Cours collectif (2h)", tags: ["Siu Nim Tao", "Chi Sao", "Self-défense"] },
+            { date: "Lun. 14 déc.", title: "Cours collectif (2h)", tags: ["Techniques de base", "Lat Sao", "Renforcement"] },
+            { date: "Jeu. 10 déc.", title: "Cours collectif (2h)", tags: ["Chum Kiu", "Chi Sao", "Sparring"] }
+        ];
+
+        const themes = [
+            { label: "Formes (Siu Nim Tao, Chum Kiu)", short: "Formes", plan: 20, total: 140, color: "#111318" },
+            { label: "Chi Sao (Mains collantes)", short: "Chi Sao", plan: 30, total: 210, color: "#D62828" },
+            { label: "Lat Sao / Applications", short: "Lat Sao", plan: 35, total: 260, color: "#e85d04" },
+            { label: "Déplacements & Footwork", short: "Déplacements", plan: 15, total: 80, color: "#457b9d" },
+            { label: "Self-défense / Sparring", short: "Self-défense", plan: 20, total: 150, color: "#2a9d8f" }
+        ];
+
+        const events = [
+            {
+                id: 1,
+                title: "Stage Wing Tsun – Intensif",
+                subtitle: "Applications avancées, Chi Sao & Self-défense",
+                dateText: "23 novembre 2027",
+                time: "10h00 – 16h00",
+                location: "Salle principale",
+                price: "40 €",
+                max: 20,
+                registered: ["Luigi", "Ben", "Jalil"],
+                danielIn: false
+            }
+        ];
+
+        let chartInstance = null;
+        let currentStudentId = null;
+
+        // ============================================================
+        // INITIALISATION
+        // ============================================================
+        window.onload = function () {
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('presenceDate').value = today;
+            document.getElementById('prepDate').value = today;
+
+            renderStudents();
+            renderPrepSliders();
+            initChart();
+            updateStatsUI();
+            renderEvents();
+            renderWeeklySchedule();
+            renderRecentCourses();
+            renderStudentOwnProfile();
+            renderStudentCoachCard();
+            renderStudentThemesProgress();
+            renderStudentWishInput();
+        };
+
+        // ============================================================
+        // BASCULE PROF <-> ÉLÈVE & ONGLETS
+        // ============================================================
+        function switchRole(role) {
+            const isProf = role === 'prof';
+            document.getElementById('roleProfView').classList.toggle('hidden', !isProf);
+            document.getElementById('profBottomNav').classList.toggle('hidden', !isProf);
+            document.getElementById('roleStudentView').classList.toggle('hidden', isProf);
+
+            document.getElementById('switchProfBtn').className = isProf
+                ? "px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all bg-wtRed text-white shadow-sm"
+                : "px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all text-zinc-300 hover:text-white";
+            document.getElementById('switchStudentBtn').className = !isProf
+                ? "px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all bg-wtRed text-white shadow-sm"
+                : "px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all text-zinc-300 hover:text-white";
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function openProfTab(tab) {
+            const map = { home: 'profTabHome', presence: 'profTabPresence', prepa: 'profTabPrepa', stats: 'profTabStats', agenda: 'profTabAgenda' };
+            const navMap = { home: 'navHome', presence: 'navPresence', prepa: 'navPrepa', stats: 'navStats', agenda: 'navAgenda' };
+
+            Object.keys(map).forEach(k => {
+                document.getElementById(map[k]).classList.toggle('hidden', k !== tab);
+                const btn = document.getElementById(navMap[k]);
+                btn.className = k === tab
+                    ? "nav-btn flex flex-col items-center py-1.5 rounded-xl text-wtRed transition"
+                    : "nav-btn flex flex-col items-center py-1.5 rounded-xl text-zinc-500 hover:text-zinc-900 transition";
+            });
+
+            if (tab === 'stats' && chartInstance) {
+                setTimeout(() => chartInstance.resize(), 30);
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function showToast(msg) {
+            const box = document.getElementById('toastBox');
+            box.textContent = msg;
+            box.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => box.classList.add('hidden'), 2600);
+        }
+
+        // ============================================================
+        // PRÉSENCES & FICHES ÉLÈVES
+        // ============================================================
+        function renderStudents() {
+            const container = document.getElementById('studentsList');
+            let p = 0, e = 0, a = 0;
+
+            container.innerHTML = students.map(s => {
+                if (s.status === 'present') p++;
+                else if (s.status === 'excused') e++;
+                else a++;
+
+                return `
+                    <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-zinc-200/80">
+                        <div class="flex items-center justify-between gap-2 mb-2.5">
+                            <button onclick="openStudentModal(${s.id})" class="flex items-center gap-2.5 text-left group">
+                                <div class="w-9 h-9 rounded-xl bg-zinc-100 group-hover:bg-wtDark group-hover:text-white text-zinc-800 flex items-center justify-center font-extrabold text-xs transition">
+                                    ${s.initials}
+                                </div>
+                                <div>
+                                    <div class="text-sm font-bold text-zinc-900 group-hover:text-wtRed transition">${s.name}</div>
+                                    <div class="text-[11px] text-zinc-500">${s.grade} • ${s.hours}h</div>
+                                </div>
+                            </button>
+                            <button onclick="openStudentModal(${s.id})" class="text-[11px] font-bold text-zinc-400 hover:text-zinc-800 px-2 py-1">Fiche →</button>
+                        </div>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button onclick="setStatus(${s.id}, 'present')"
+                                class="py-2 rounded-xl text-xs font-bold border transition ${s.status === 'present' ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-zinc-50 text-zinc-600 border-zinc-200 hover:bg-emerald-50'}">
+                                Présent
+                            </button>
+                            <button onclick="setStatus(${s.id}, 'excused')"
+                                class="py-2 rounded-xl text-xs font-bold border transition ${s.status === 'excused' ? 'bg-amber-500 text-white border-amber-500 shadow-sm' : 'bg-zinc-50 text-zinc-600 border-zinc-200 hover:bg-amber-50'}">
+                                Excusé
+                            </button>
+                            <button onclick="setStatus(${s.id}, 'absent')"
+                                class="py-2 rounded-xl text-xs font-bold border transition ${s.status === 'absent' ? 'bg-red-600 text-white border-red-600 shadow-sm' : 'bg-zinc-50 text-zinc-600 border-zinc-200 hover:bg-red-50'}">
+                                Absent
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('cntPresent').textContent = p;
+            document.getElementById('cntExcused').textContent = e;
+            document.getElementById('cntAbsent').textContent = a;
+            document.getElementById('dashActiveStudents').textContent = students.length;
+        }
+
+        function setStatus(id, status) {
+            const s = students.find(x => x.id === id);
+            if (!s) return;
+            s.status = status;
+            renderStudents();
+        }
+
+        function savePresence() {
+            const p = students.filter(x => x.status === 'present').length;
+            showToast(`✅ Appel enregistré (${p}/${students.length} présents)`);
+        }
+
+        function openStudentModal(id) {
+            const s = students.find(x => x.id === id);
+            if (!s) return;
+            currentStudentId = id;
+
+            // En-tête
+            document.getElementById('mAvatar').textContent = s.initials;
+            document.getElementById('mName').textContent = s.name;
+            document.getElementById('mGrade').textContent = s.grade;
+
+            // Partie 1 : Lecture
+            document.getElementById('vPhone').textContent = s.phone;
+            document.getElementById('vEmail').textContent = s.email;
+            document.getElementById('vAddress').textContent = s.address;
+            document.getElementById('vBirth').textContent = s.birth;
+            document.getElementById('vEmergency').textContent = s.emergency;
+            document.getElementById('vJoined').textContent = s.joined;
+            const duesEl = document.getElementById('vDues');
+            duesEl.textContent = s.dues;
+            duesEl.className = s.dues === 'À jour'
+                ? 'font-bold text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800'
+                : 'font-bold text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
+            document.getElementById('vLastExam').textContent = s.lastExam;
+            document.getElementById('vMedical').textContent = s.medical || 'Aucune information particulière.';
+
+            // Partie 1 : Édition pré-remplie
+            document.getElementById('eName').value = s.name;
+            document.getElementById('ePhone').value = s.phone;
+            document.getElementById('eEmail').value = s.email;
+            document.getElementById('eAddress').value = s.address;
+            document.getElementById('eBirth').value = s.birth;
+            document.getElementById('eDues').value = s.dues;
+            document.getElementById('eEmergency').value = s.emergency;
+            document.getElementById('eGrade').value = s.grade;
+            document.getElementById('eLastExam').value = s.lastExam;
+            document.getElementById('eMedical').value = s.medical;
+            toggleEditStudentInfo(false);
+
+            // Partie 2 : Suivi de cours
+            const pct = Math.min(100, Math.round((s.hours / s.targetHours) * 100));
+            document.getElementById('tHoursLabel').textContent = `${s.hours} / ${s.targetHours} h`;
+            document.getElementById('tHoursBar').style.width = `${pct}%`;
+            document.getElementById('mHours').textContent = s.hours + 'h';
+            document.getElementById('mRate').textContent = s.rate + '%';
+            document.getElementById('mLast').textContent = s.last;
+            document.getElementById('mNotes').value = s.notes;
+            document.getElementById('mReadyExam').checked = !!s.readyForExam;
+            document.getElementById('mNextGoal').value = s.nextGoal || '';
+            document.getElementById('mLastFeedback').value = s.lastFeedback || '';
+            document.getElementById('mStudentWish').textContent = s.studentWish || 'Aucune demande envoyée pour le moment.';
+
+            document.getElementById('tThemesContainer').innerHTML = s.themes.map(th => `
+                <div>
+                    <div class="flex justify-between text-[11px] mb-0.5">
+                        <span class="font-semibold text-zinc-700">${th.name}</span>
+                        <span class="font-bold text-zinc-900">${th.pct}%</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-zinc-200 rounded-full overflow-hidden">
+                        <div class="h-full bg-wtDark rounded-full" style="width:${th.pct}%"></div>
+                    </div>
+                </div>
+            `).join('');
+
+            document.getElementById('tHistoryContainer').innerHTML = s.history.map(h => {
+                const cls = h.status === 'Présent'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : h.status === 'Excusé'
+                        ? 'bg-amber-50 text-amber-700 border-amber-200'
+                        : 'bg-red-50 text-red-700 border-red-200';
+                return `<span class="text-[11px] font-semibold px-2.5 py-1 rounded-xl border ${cls}">${h.date} • ${h.status}</span>`;
+            }).join('');
+
+            switchStudentModalTab('info');
+            document.getElementById('studentModal').classList.remove('hidden');
+        }
+
+        function switchStudentModalTab(tab) {
+            const isInfo = tab === 'info';
+            document.getElementById('mTabInfo').classList.toggle('hidden', !isInfo);
+            document.getElementById('mTabTracking').classList.toggle('hidden', isInfo);
+            document.getElementById('mTabInfoBtn').className = isInfo
+                ? "py-2 rounded-lg text-xs font-bold transition bg-wtRed text-white shadow-sm"
+                : "py-2 rounded-lg text-xs font-bold transition text-zinc-300 hover:text-white";
+            document.getElementById('mTabTrackingBtn').className = !isInfo
+                ? "py-2 rounded-lg text-xs font-bold transition bg-wtRed text-white shadow-sm"
+                : "py-2 rounded-lg text-xs font-bold transition text-zinc-300 hover:text-white";
+        }
+
+        function toggleEditStudentInfo(forceEdit) {
+            const view = document.getElementById('mInfoView');
+            const edit = document.getElementById('mInfoEdit');
+            const btn = document.getElementById('mEditToggleBtn');
+            const showEdit = typeof forceEdit === 'boolean' ? forceEdit : edit.classList.contains('hidden');
+            view.classList.toggle('hidden', showEdit);
+            edit.classList.toggle('hidden', !showEdit);
+            btn.classList.toggle('hidden', showEdit);
+        }
+
+        function saveStudentPersonalInfo() {
+            const s = students.find(x => x.id === currentStudentId);
+            if (!s) return;
+            s.name = document.getElementById('eName').value.trim() || s.name;
+            s.phone = document.getElementById('ePhone').value.trim();
+            s.email = document.getElementById('eEmail').value.trim();
+            s.address = document.getElementById('eAddress').value.trim();
+            s.birth = document.getElementById('eBirth').value.trim();
+            s.dues = document.getElementById('eDues').value;
+            s.emergency = document.getElementById('eEmergency').value.trim();
+            s.grade = document.getElementById('eGrade').value.trim();
+            s.lastExam = document.getElementById('eLastExam').value.trim();
+            s.medical = document.getElementById('eMedical').value.trim();
+
+            renderStudents();
+            renderStudentOwnProfile();
+            openStudentModal(s.id);
+            showToast(`✅ Coordonnées de ${s.name} mises à jour`);
+        }
+
+        function closeStudentModal() {
+            document.getElementById('studentModal').classList.add('hidden');
+        }
+
+        function saveStudentNote() {
+            const s = students.find(x => x.id === currentStudentId);
+            if (s) {
+                s.notes = document.getElementById('mNotes').value;
+                s.readyForExam = document.getElementById('mReadyExam').checked;
+                s.nextGoal = document.getElementById('mNextGoal').value.trim();
+                s.lastFeedback = document.getElementById('mLastFeedback').value.trim();
+                renderStudentCoachCard();
+                showToast(`✅ Suivi & objectif envoyés à ${s.name}`);
+            }
+            closeStudentModal();
+        }
+
+        function renderStudentCoachCard() {
+            const daniel = students[0];
+            if (!daniel) return;
+            const goal = daniel.nextGoal || "Aucun objectif défini pour le moment.";
+            const fb = daniel.lastFeedback || "Aucune remarque sur le dernier cours.";
+            document.getElementById('studentCoachCard').innerHTML = `
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-extrabold uppercase tracking-wider text-wtRed flex items-center gap-1.5">
+                        🎯 Message de Seb
+                    </h3>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-wtRed border border-red-200/70">En direct</span>
+                </div>
+                <div class="bg-white rounded-xl p-3 border border-red-100 space-y-2 text-xs">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Prochain objectif</div>
+                        <p class="font-bold text-zinc-900 mt-0.5 leading-snug">${goal}</p>
+                    </div>
+                    <div class="pt-2 border-t border-zinc-100">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Note du cours du jour</div>
+                        <p class="text-zinc-700 mt-0.5 leading-snug">${fb}</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderStudentOwnProfile() {
+            const daniel = students[0];
+            if (!daniel) return;
+            document.getElementById('studentOwnProfile').innerHTML = `
+                <div class="flex justify-between gap-2"><span class="text-zinc-400">Téléphone</span><span class="font-bold text-zinc-900">${daniel.phone}</span></div>
+                <div class="flex justify-between gap-2"><span class="text-zinc-400">E-mail</span><span class="font-bold text-zinc-900">${daniel.email}</span></div>
+                <div class="flex justify-between gap-2"><span class="text-zinc-400 shrink-0">Adresse</span><span class="font-semibold text-zinc-800 text-right">${daniel.address}</span></div>
+                <div class="flex justify-between gap-2"><span class="text-zinc-400">Contact d'urgence</span><span class="font-semibold text-zinc-800 text-right">${daniel.emergency}</span></div>
+            `;
+        }
+
+        function renderStudentThemesProgress() {
+            const daniel = students[0];
+            if (!daniel) return;
+            document.getElementById('studentThemesProgress').innerHTML = daniel.themes.map(th => `
+                <div>
+                    <div class="flex justify-between text-xs mb-1">
+                        <span class="font-semibold text-zinc-800">${th.name}</span>
+                        <span class="font-extrabold text-wtRed">${th.pct}%</span>
+                    </div>
+                    <div class="w-full h-2 bg-zinc-100 rounded-full overflow-hidden">
+                        <div class="h-full bg-wtDark rounded-full transition-all duration-500" style="width:${th.pct}%"></div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderStudentWishInput() {
+            const daniel = students[0];
+            if (!daniel) return;
+            document.getElementById('studentWishInput').value = daniel.studentWish || '';
+        }
+
+        function sendStudentWish() {
+            const daniel = students[0];
+            if (!daniel) return;
+            const txt = document.getElementById('studentWishInput').value.trim();
+            if (!txt) {
+                showToast("⚠️ Écris un court message avant d'envoyer.");
+                return;
+            }
+            daniel.studentWish = txt;
+            showToast("✅ Demande envoyée à Seb !");
+        }
+
+        // ============================================================
+        // PRÉPARATION DE COURS (2H / 120 MIN)
+        // ============================================================
+        function renderPrepSliders() {
+            document.getElementById('prepSliders').innerHTML = themes.map((t, i) => `
+                <div>
+                    <div class="flex items-center justify-between text-xs mb-1">
+                        <span class="font-semibold text-zinc-800">${t.label}</span>
+                        <span id="planVal-${i}" class="font-extrabold text-wtRed">${t.plan} min</span>
+                    </div>
+                    <input type="range" min="0" max="60" step="5" value="${t.plan}"
+                        oninput="updatePlan(${i}, this.value)"
+                        class="w-full h-2 bg-zinc-200 rounded-lg cursor-pointer">
+                </div>
+            `).join('');
+            updatePrepGauge();
+        }
+
+        function updatePlan(idx, val) {
+            themes[idx].plan = parseInt(val, 10);
+            document.getElementById(`planVal-${idx}`).textContent = `${val} min`;
+            updatePrepGauge();
+        }
+
+        function updatePrepGauge() {
+            const sum = themes.reduce((acc, t) => acc + t.plan, 0);
+            const badge = document.getElementById('prepTotalBadge');
+            const bar = document.getElementById('prepTotalBar');
+            badge.textContent = `${sum} / 120 min`;
+            bar.style.width = `${Math.min(100, (sum / 120) * 100)}%`;
+
+            if (sum === 120) {
+                badge.className = "font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800";
+                bar.className = "h-full bg-emerald-600 transition-all duration-300";
+            } else if (sum > 120) {
+                badge.className = "font-extrabold px-2 py-0.5 rounded-full bg-red-100 text-red-800";
+                bar.className = "h-full bg-red-600 transition-all duration-300";
+            } else {
+                badge.className = "font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800";
+                bar.className = "h-full bg-amber-500 transition-all duration-300";
+            }
+        }
+
+        function saveSession() {
+            themes.forEach(t => { t.total += t.plan; });
+            updateStatsUI();
+            showToast("✅ Séance enregistrée ! Vos stats ont été mises à jour.");
+        }
+
+        // ============================================================
+        // STATISTIQUES & ANALYSE AUTOMATIQUE
+        // ============================================================
+        function initChart() {
+            const ctx = document.getElementById('profStatsChart').getContext('2d');
+            chartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: themes.map(t => t.short),
+                    datasets: [{
+                        data: themes.map(t => t.total),
+                        backgroundColor: themes.map(t => t.color),
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '64%',
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        function updateStatsUI() {
+            if (chartInstance) {
+                chartInstance.data.datasets[0].data = themes.map(t => t.total);
+                chartInstance.update();
+            }
+
+            const totalMin = themes.reduce((s, t) => s + t.total, 0) || 1;
+            const sorted = [...themes].sort((a, b) => b.total - a.total);
+            const top = sorted[0];
+            const low = sorted[sorted.length - 1];
+
+            document.getElementById('autoAnalysisText').innerHTML =
+                `Vous avez beaucoup travaillé <strong class="text-white">${top.short}</strong> ce trimestre (${Math.round(top.total / totalMin * 100)}%). Pensez à renforcer <strong class="text-red-300">${low.short}</strong> (${Math.round(low.total / totalMin * 100)}%) lors des prochaines séances.`;
+
+            document.getElementById('statsBarsContainer').innerHTML = sorted.map(t => {
+                const pct = Math.round((t.total / totalMin) * 100);
+                const hrs = (t.total / 60).toFixed(1).replace('.0', '');
+                return `
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="font-semibold text-zinc-800 flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${t.color}"></span>
+                                ${t.short}
+                            </span>
+                            <span class="font-bold text-zinc-700">${pct}% <span class="text-zinc-400 font-normal">(${hrs}h)</span></span>
+                        </div>
+                        <div class="w-full h-1.5 bg-zinc-100 rounded-full overflow-hidden">
+                            <div class="h-full rounded-full transition-all duration-500" style="width:${pct}%; background:${t.color}"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ============================================================
+        // STAGES & AGENDA (SYNCHRONISÉ PROF <-> ÉLÈVE)
+        // ============================================================
+        function renderEvents() {
+            // Mettre à jour les compteurs sur le tableau de bord prof
+            const mainStage = events[0];
+            if (mainStage) {
+                document.getElementById('dashStageCount').textContent = mainStage.registered.length;
+                document.getElementById('dashStagePlaces').textContent = `${mainStage.registered.length} / ${mainStage.max}`;
+            }
+
+            // Vue Prof
+            document.getElementById('profEventsList').innerHTML = events.map(ev => `
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-zinc-200/80">
+                    <div class="flex items-start justify-between gap-2 mb-1.5">
+                        <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-red-50 text-wtRed border border-red-200/70">
+                            ${ev.dateText}
+                        </span>
+                        <span class="text-xs font-extrabold text-zinc-900 bg-zinc-100 px-2.5 py-0.5 rounded-lg">${ev.price}</span>
+                    </div>
+                    <h3 class="text-sm font-extrabold text-zinc-900">${ev.title}</h3>
+                    <p class="text-xs text-zinc-500 mt-0.5">${ev.subtitle}</p>
+                    <p class="text-[11px] text-zinc-500 mt-2">🕒 ${ev.time} • 📍 ${ev.location}</p>
+
+                    <div class="mt-3 pt-2.5 border-t border-zinc-100 space-y-2">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="font-semibold text-zinc-700">Inscrits : <strong class="text-emerald-700">${ev.registered.length} / ${ev.max}</strong></span>
+                            <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2 py-0.5 rounded-full">
+                                Rappels J-30 / J-7 / J-1 actifs
+                            </span>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                            ${ev.registered.length
+                                ? ev.registered.map(n => `<span class="text-[11px] font-medium bg-zinc-100 text-zinc-700 px-2 py-0.5 rounded-lg">${n}</span>`).join('')
+                                : `<span class="text-[11px] text-zinc-400">Aucun inscrit pour le moment</span>`
+                            }
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+
+            // Vue Élève
+            document.getElementById('studentEventsList').innerHTML = events.map(ev => `
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-zinc-200/80">
+                    <div class="flex items-start justify-between gap-2 mb-1.5">
+                        <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-red-50 text-wtRed border border-red-200/70">
+                            ${ev.dateText}
+                        </span>
+                        <span class="text-xs font-extrabold text-zinc-800">${ev.price}</span>
+                    </div>
+                    <h4 class="text-sm font-extrabold text-zinc-900">${ev.title}</h4>
+                    <p class="text-[11px] text-zinc-500 mt-1">🕒 ${ev.time} • 📍 ${ev.location}</p>
+                    <p class="text-[11px] text-emerald-700 font-semibold mt-2 flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                        Rappels automatiques activés (J-30, J-7, J-1)
+                    </p>
+                    <div class="mt-3 pt-2.5 border-t border-zinc-100 flex items-center justify-between gap-2">
+                        <span class="text-[11px] text-zinc-500">${ev.max - ev.registered.length} places restantes</span>
+                        <button onclick="toggleDanielRegistration(${ev.id})"
+                            class="px-4 py-2 rounded-xl text-xs font-bold transition shadow-sm ${ev.danielIn
+                                ? 'bg-emerald-100 text-emerald-800 border border-emerald-200 hover:bg-emerald-200'
+                                : 'bg-wtRed hover:bg-wtRedHover text-white'}">
+                            ${ev.danielIn ? 'Inscrit ✓' : "Je m'inscris"}
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function toggleDanielRegistration(id) {
+            const ev = events.find(x => x.id === id);
+            if (!ev) return;
+
+            if (ev.danielIn) {
+                ev.danielIn = false;
+                ev.registered = ev.registered.filter(n => n !== "Daniel Doré");
+                showToast("Désinscription enregistrée.");
+            } else {
+                ev.danielIn = true;
+                if (!ev.registered.includes("Daniel Doré")) ev.registered.push("Daniel Doré");
+                showToast("🎉 Inscription confirmée ! Visible chez Seb.");
+            }
+            renderEvents();
+        }
+
+        function openEventModal() { document.getElementById('eventModal').classList.remove('hidden'); }
+        function closeEventModal() { document.getElementById('eventModal').classList.add('hidden'); }
+
+        function createEvent() {
+            const title = document.getElementById('newEvtTitle').value.trim();
+            const rawDate = document.getElementById('newEvtDate').value;
+            const price = document.getElementById('newEvtPrice').value.trim() || 'Gratuit';
+            const loc = document.getElementById('newEvtLoc').value.trim() || 'Salle principale';
+
+            if (!title || !rawDate) {
+                showToast("⚠️ Indiquez un titre et une date.");
+                return;
+            }
+
+            const d = new Date(rawDate + 'T12:00:00');
+            const dateText = d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+            events.unshift({
+                id: Date.now(),
+                title,
+                subtitle: "Événement ajouté par Seb",
+                dateText,
+                time: "10h00 – 16h00",
+                location: loc,
+                price,
+                max: 20,
+                registered: [],
+                danielIn: false
+            });
+
+            renderEvents();
+            closeEventModal();
+            showToast("✅ Événement ajouté à l'agenda !");
+        }
+
+        function renderWeeklySchedule() {
+            const profEl = document.getElementById('profWeeklySchedule');
+            if (profEl) {
+                profEl.innerHTML = weeklySchedule.map(c => `
+                    <button onclick="openProfTab('presence')" class="text-left bg-zinc-50 hover:bg-red-50 border border-zinc-200 hover:border-wtRed/40 rounded-2xl p-3 transition">
+                        <div class="text-xs font-extrabold text-wtRed">${c.day}</div>
+                        <div class="text-xs font-bold text-zinc-900 mt-0.5">${c.time}</div>
+                        <div class="text-[10px] text-zinc-500 mt-0.5">${c.label}</div>
+                    </button>
+                `).join('');
+            }
+            const stuEl = document.getElementById('studentWeeklySchedule');
+            if (stuEl) {
+                stuEl.innerHTML = weeklySchedule.map(c => `
+                    <div class="bg-white border border-zinc-200/80 rounded-2xl p-3 shadow-sm">
+                        <div class="text-xs font-extrabold text-wtRed">${c.day}</div>
+                        <div class="text-xs font-bold text-zinc-900 mt-0.5">${c.time}</div>
+                        <div class="text-[10px] text-zinc-500 mt-0.5">${c.label}</div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function renderRecentCourses() {
+            document.getElementById('studentRecentCourses').innerHTML = recentCourses.map(c => `
+                <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-zinc-200/80">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-extrabold text-zinc-900">${c.title}</span>
+                        <span class="text-[11px] font-semibold text-zinc-500">${c.date}</span>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">
+                        ${c.tags.map(tag => `<span class="text-[11px] font-medium bg-zinc-100 text-zinc-700 px-2.5 py-1 rounded-lg">${tag}</span>`).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+    </script>
+</body>
+</html>
