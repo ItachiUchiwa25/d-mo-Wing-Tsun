@@ -177,7 +177,7 @@ onAuthStateChanged(auth, (user) => {
     isSupported().then((ok) => ok && onMessage(getMessaging(app), (p) => toast(p.notification?.title ? `${p.notification.title} : ${p.notification.body || ""}` : "Nouveau message"))).catch(() => {});
     if (u.role === "prof") {
       $("sub").textContent = "Espace professeur";
-      $("nav").innerHTML = [["accueil", "Accueil"], ["eleves", "Élèves"], ["cours", "Cours &amp; appel"], ["techniques", "Techniques"], ["materiel", "Matériel"], ["stages", "Stages"], ["rappels", "Rappels"], ["stats", "Statistiques"], ["reglages", "Réglages"]].map(([h, l]) => `<a href="#${h}">${l}</a>`).join("");
+      $("nav").innerHTML = [["accueil", "Accueil"], ["eleves", "Élèves"], ["cours", "Cours &amp; appel"], ["techniques", "Techniques"], ["materiel", "Matériel"], ["stages", "Stages"], ["rappels", "Cotisations"], ["stats", "Statistiques"], ["reglages", "Réglages"]].map(([h, l]) => `<a href="#${h}">${l}</a>`).join("");
       startProf(api);
     } else {
       $("sub").textContent = "Mon espace élève";

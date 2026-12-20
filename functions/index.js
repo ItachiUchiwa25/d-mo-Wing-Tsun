@@ -65,7 +65,7 @@ exports.rappelsQuotidiens = onSchedule({ schedule: "every day 09:00", timeZone: 
     const n = e.prenom || "";
     for (const k of [30, 7, 0]) {
       if (e.assurance && e.assurance === J(k)) msg(e.id, "Rappel assurance", k ? `Bonjour ${n}, ton assurance pour le ${club} se termine le ${fd(e.assurance)}. Pense à la renouveler pour continuer à t'entraîner.` : `Bonjour ${n}, ton assurance pour le ${club} se termine aujourd'hui. Merci de la renouveler avant le prochain cours.`);
-      if (e.cotisationEcheance && e.cotisationEcheance === J(k)) msg(e.id, "Rappel cotisation", k ? `Bonjour ${n}, ta cotisation au ${club} arrive à échéance le ${fd(e.cotisationEcheance)}. Pense à la renouveler.` : `Bonjour ${n}, ta cotisation au ${club} arrive à échéance aujourd'hui. Merci de la renouveler au prochain cours.`);
+      if (e.cotisationEcheance && e.cotisationEcheance === J(e.paiement === "mois" && k === 30 ? 7 : k) && !(e.paiement === "mois" && k === 7)) msg(e.id, "Rappel cotisation", k ? `Bonjour ${n}, ta cotisation au ${club} arrive à échéance le ${fd(e.cotisationEcheance)}. Pense à la renouveler.` : `Bonjour ${n}, ta cotisation au ${club} arrive à échéance aujourd'hui. Merci de la renouveler au prochain cours.`);
     }
   }
   const stages = (await db.collection("stages").get()).docs.map((d) => ({ id: d.id, ...d.data() })).filter((s) => s.rappels !== false);

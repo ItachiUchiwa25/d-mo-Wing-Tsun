@@ -69,10 +69,15 @@ function stat(e,days=90){
 function cotis(e){
  if(e.cotisation==="En attente")return["En attente","warn"];
  if(e.cotisationEcheance&&e.cotisationEcheance<today())return["Expirée","bad"];
- if(e.cotisationEcheance&&addDays(today(),30)>=e.cotisationEcheance)return["Expire bientôt","warn"];
+ if(e.cotisationEcheance&&addDays(today(),payWin(e))>=e.cotisationEcheance)return["Expire bientôt","warn"];
  return["À jour","ok"]}
 function assur(e){if(!e.assurance)return["—","mute"];return e.assurance<today()?["Expirée","bad"]:addDays(today(),30)>=e.assurance?["Expire bientôt","warn"]:["Valide","ok"]}
 const SL={P:"Présent",E:"Excusé",A:"Absent"},SC={P:"ok",E:"warn",A:"bad"};
+const PAY={mois:["Par mois",1,7],trimestre:["Par trimestre",3,30],annee:["Par année",12,30]};
+const addMonths=(d,n)=>{const x=new Date(d+"T12:00"),day=x.getDate();x.setMonth(x.getMonth()+n);if(x.getDate()<day)x.setDate(0);return iso(x)};
+const payL=e=>PAY[e.paiement]?.[0]||"Non précisé";
+/* fenêtre de rappel : 7 jours pour un paiement au mois, 30 jours sinon */
+const payWin=e=>PAY[e.paiement]?.[2]||30;
 const JN=["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const dow=d=>new Date(d+"T12:00").getDay();
 const wk=d=>{const x=new Date(d+"T12:00");x.setDate(x.getDate()-((x.getDay()+6)%7));return iso(x)};
@@ -227,14 +232,20 @@ function dues(){const r=[],t=today(),lim=addDays(t,30);
  actifs().forEach(e=>{
   if(e.assurance&&e.assurance<=lim)r.push({e,k:"assurance",d:e.assurance,late:e.assurance<t});
   if(e.cotisation==="En attente")r.push({e,k:"cotisation",d:e.cotisationEcheance||"",late:true,att:true});
-  else if(e.cotisationEcheance&&e.cotisationEcheance<=lim)r.push({e,k:"cotisation",d:e.cotisationEcheance,late:e.cotisationEcheance<t})});
+  else if(e.cotisationEcheance&&e.cotisationEcheance<=addDays(t,payWin(e)))r.push({e,k:"cotisation",d:e.cotisationEcheance,late:e.cotisationEcheance<t})});
  return r.sort((a,b)=>(a.d||"")<(b.d||"")?-1:1)}
 function rmsg(x){const n=x.e.prenom||nom(x.e),club=cfg().nom;
  if(x.k==="assurance")return x.late?`Bonjour ${n}, ton assurance pour le ${club} a expiré le ${fd(x.d)}. Merci de la renouveler avant le prochain cours pour pouvoir continuer à t'entraîner. À bientôt ! Seb`:`Bonjour ${n}, petit rappel : ton assurance pour le ${club} arrive à échéance le ${fd(x.d)}. Pense à la renouveler d'ici là pour continuer à t'entraîner sans interruption. Merci ! Seb`;
  return x.att?`Bonjour ${n}, ta cotisation au ${club} est toujours en attente. Peux-tu la régler au prochain cours ? Merci ! Seb`:x.late?`Bonjour ${n}, ta cotisation au ${club} a expiré le ${fd(x.d)}. Merci de la renouveler au prochain cours. Seb`:`Bonjour ${n}, petit rappel : ta cotisation au ${club} arrive à échéance le ${fd(x.d)}. Pense à la renouveler. Merci ! Seb`}
+function payList(){const el=actifs(),cnt=k=>el.filter(e=>(e.paiement||"")===k).length;
+ return `<div class="bar"><h2>Cotisations</h2></div>
+ <p class="small">${Object.entries(PAY).map(([k,[l]])=>`${l.toLowerCase()} : <b>${cnt(k)}</b>`).join(" · ")}${cnt("")?` · non précisé : <b>${cnt("")}</b>`:""}</p>
+ <table class="stack mb"><thead><tr><th>Élève</th><th>Paiement</th><th>Cours</th><th>Valable jusqu'au</th><th>Statut</th><th></th></tr></thead><tbody>
+ ${el.map(e=>{const c=cotis(e);return `<tr><td><a href="#" data-a="fiche" data-id="${esc(e.id)}">${esc(nom(e))}</a></td><td>${esc(payL(e))}</td><td>${esc(fLabel(e))}</td><td>${e.cotisationEcheance?esc(fd(e.cotisationEcheance)):'<span class="mute">—</span>'}</td><td><span class="tag ${c[1]}">${c[0]}</span></td><td>${PAY[e.paiement]?`<button class="s" data-a="payOk" data-id="${esc(e.id)}">Paiement reçu</button>`:'<span class="small mute">Choisir le paiement dans la fiche</span>'}</td></tr>`}).join("")||'<tr><td class="mute">Aucun élève.</td></tr>'}</tbody></table>
+ <p class="small mute">« Paiement reçu » prolonge la cotisation d'un mois, d'un trimestre ou d'un an selon le paiement de l'élève.</p>`}
 V.rappels=()=>{const r=dues();
- return `<div class="bar"><h2>Rappels cotisations &amp; assurances</h2></div>
- <p class="note small">Un rappel apparaît ici automatiquement 1 mois avant la fin de l'assurance ou de la cotisation, et reste tant que la date n'est pas renouvelée dans la fiche. Copiez le message pour l'envoyer à l'élève par SMS, WhatsApp ou e-mail, puis marquez-le comme envoyé.</p>
+ return `${payList()}<div class="bar" style="margin-top:24px"><h2>Rappels cotisations &amp; assurances</h2></div>
+ <p class="note small">Un rappel apparaît ici automatiquement 1 mois avant la fin de l'assurance ou de la cotisation (1 semaine avant pour un paiement au mois), et reste tant que la date n'est pas renouvelée dans la fiche. Copiez le message pour l'envoyer à l'élève par SMS, WhatsApp ou e-mail, puis marquez-le comme envoyé.</p>
  ${r.length?`<table class="stack"><thead><tr><th>Élève</th><th>Rappel</th><th>Échéance</th><th>Contact</th><th>Envoyé</th><th></th></tr></thead><tbody>${r.map((x,i)=>{const sent=x.e["rappel_"+x.k];const ok=sent&&sent.d===(x.d||"att");return `<tr><td><a href="#" data-a="fiche" data-id="${esc(x.e.id)}">${esc(nom(x.e))}</a></td><td>${x.k==="assurance"?"Assurance":"Cotisation"}</td><td class="${x.late?"bad":"warn"}">${x.att?"En attente":esc(fd(x.d))+(x.late?" (expirée)":"")}</td><td class="small">${esc(x.e.tel||"")}<br>${esc(x.e.email||"")}</td><td>${ok?`<span class="ok">le ${esc(fds(sent.le))}</span>`:'<span class="mute">pas encore</span>'}</td><td><div class="bar" style="margin:0"><button class="s" data-a="rcopy" data-i="${i}">Copier le message</button>${ok?"":`<button class="s" data-a="rsent" data-i="${i}">Marquer envoyé</button>`}</div></td></tr>`}).join("")}</tbody></table>`:'<p class="empty">Aucun rappel à envoyer : toutes les cotisations et assurances sont valables plus d\'un mois.</p>'}`};
 V.stats=()=>{
  const cf=coursFaits(),el=actifs();
@@ -295,7 +306,7 @@ function fiche(id,tab="infos"){
   <label>Adresse *<input id="e_adr" value="${esc(e.adresse)}"></label>
   <label>Contact d'urgence (nom et téléphone)<input id="e_urg" value="${esc(e.urgence)}"></label>
   <div class="f2"><label>Date d'inscription<input id="e_ins" type="date" value="${esc(e.inscription)}"></label><label>Dernier passage de grade<input id="e_dp" type="date" value="${esc(e.dernierPassage)}"></label>
-  <label>Cotisation<select id="e_cot">${["À jour","En attente"].map(x=>`<option ${e.cotisation===x?"selected":""}>${x}</option>`).join("")}</select></label><label>Cotisation valable jusqu'au<input id="e_cote" type="date" value="${esc(e.cotisationEcheance)}"></label>
+  <label>Paiement de la cotisation<select id="e_pay"><option value="">Non précisé</option>${Object.entries(PAY).map(([k,[l]])=>`<option value="${k}" ${e.paiement===k?"selected":""}>${l}</option>`).join("")}</select></label><label>Cotisation<select id="e_cot">${["À jour","En attente"].map(x=>`<option ${e.cotisation===x?"selected":""}>${x}</option>`).join("")}</select></label><label>Cotisation valable jusqu'au<input id="e_cote" type="date" value="${esc(e.cotisationEcheance)}"></label>
   <label>Assurance valable jusqu'au<input id="e_ass" type="date" value="${esc(e.assurance)}"></label><label>Heures depuis le dernier grade (avant l'appli)<input id="e_hi" type="number" min="0" step="0.5" value="${Number(e.heuresInitiales)||0}"></label></div>
   <label>Infos médicales / blessures<textarea id="e_med">${esc(e.medical)}</textarea></label>
   ${id&&e.code?`<p class="note small">Code d'accès de l'élève : <b style="font-size:18px;letter-spacing:1px">${esc(e.code)}</b><br>L'élève installe l'application, crée son compte avec son e-mail et entre ce code.</p>`:""}
@@ -398,6 +409,8 @@ function exp(name,rows){const blob=new Blob(["\ufeff"+csv(rows)],{type:"text/csv
 /* ---------- Actions ---------- */
 const A={
  close:()=>closeM(),
+ async payOk(d){const e=S.eleves[d.id],m=PAY[e?.paiement];if(!m)return;const t=today(),base=e.cotisationEcheance&&e.cotisationEcheance>=addDays(t,-31)?e.cotisationEcheance:t,jusqu=addMonths(base,m[1]);
+  await save("eleves",{...e,cotisation:"À jour",cotisationEcheance:jusqu,paiements:[...(e.paiements||[]).slice(-23),{le:t,jusqu}]});toast(`${nom(e)} : cotisation payée jusqu'au ${fd(jusqu)}`)},
  fiche:d=>fiche(d.id),newEleve:()=>fiche(null),
  bulkM:()=>openM(`<form method="dialog">${head("Ajouter plusieurs élèves")}<div class="mb"><p class="small">Un élève par ligne : le prénom puis le nom. Le nom peut manquer, il sera complété plus tard.</p>
   <label>Élèves<textarea id="b_list" rows="9" placeholder="Prénom Nom"></textarea></label><p class="small mute">Les fiches sont créées avec le grade Débutant et 2 cours par semaine. Ouvrez ensuite chaque fiche pour compléter le téléphone, l'adresse, l'e-mail, le grade et la formule.</p></div>
@@ -409,7 +422,7 @@ const A={
   closeM();toast(`${n} fiche${n>1?"s":""} créée${n>1?"s":""}`+(skip.length?` · déjà là : ${skip.join(", ")}`:""))},ftab:d=>fiche(modal.id,d.t),
  async saveEleve(d){const miss=[["e_prenom","prénom"],["e_nom","nom"],["e_tel","téléphone"],["e_adr","adresse"],["e_email","e-mail"]].filter(([i])=>!fv(i)).map(x=>x[1]);
   if(miss.length){toast("À compléter : "+miss.join(", "));dlg.querySelector("#"+["e_prenom","e_nom","e_tel","e_adr","e_email"].find(i=>!fv(i)))?.focus();return}
-  const o={...(d.id?S.eleves[d.id]:{}),prenom:fv("e_prenom"),nom:fv("e_nom"),tel:fv("e_tel"),email:fv("e_email"),naissance:fv("e_naiss"),grade:Number(fv("e_grade")),adresse:fv("e_adr"),urgence:fv("e_urg"),inscription:fv("e_ins"),dernierPassage:fv("e_dp"),cotisation:fv("e_cot"),cotisationEcheance:fv("e_cote"),assurance:fv("e_ass"),heuresInitiales:Number(fv("e_hi"))||0,medical:fv("e_med"),formule:fv("e_form")||"2",actif:$("e_act").checked};
+  const o={...(d.id?S.eleves[d.id]:{}),prenom:fv("e_prenom"),nom:fv("e_nom"),tel:fv("e_tel"),email:fv("e_email"),naissance:fv("e_naiss"),grade:Number(fv("e_grade")),adresse:fv("e_adr"),urgence:fv("e_urg"),inscription:fv("e_ins"),dernierPassage:fv("e_dp"),cotisation:fv("e_cot"),cotisationEcheance:fv("e_cote"),assurance:fv("e_ass"),heuresInitiales:Number(fv("e_hi"))||0,medical:fv("e_med"),formule:fv("e_form")||"2",paiement:fv("e_pay"),actif:$("e_act").checked};
   if(d.id)o.id=d.id;const id=await save("eleves",o);toast("Fiche enregistrée");d.id?closeM():fiche(id)},
  async saveSuivi(d){await save("eleves",{...S.eleves[d.id],souhait:fv("e_souhait"),notes:fv("e_notes"),objectif:fv("e_obj"),pretPassage:$("e_pret").checked});toast("Suivi enregistré")},
  tgl:(d,b)=>{const s=new Set(modal.acq);s.has(d.id)?s.delete(d.id):s.add(d.id);modal.acq=[...s];b.classList.toggle("on")},
