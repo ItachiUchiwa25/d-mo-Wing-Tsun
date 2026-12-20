@@ -139,6 +139,7 @@ V.accueil=()=>{
   ${!vals("techniques").length?'<p class="small mute">Aucune technique enregistrée.</p>':!ts.used?`<p class="small mute">Pas encore de techniques notées dans les cours de la période (${ts.n} cours). Elles se remplissent quand Seb note les techniques d'un cours.</p>`:`<div class="f2"><div><h4>Les plus vues</h4>${tl(ts.plus,"ok")}</div><div><h4>Les moins vues</h4>${tl(ts.moins,"warn")}</div></div>`}</section>
  ${nd?`<a href="#rappels" class="card hcard al" style="color:inherit;text-decoration:none"><b>${nd}</b> rappel${nd>1?"s":""} cotisation / assurance à envoyer</a>`:""}
  </div>`};
+let fq="",fg="",fs="actifs";
 V.eleves=()=>{
  let el=vals("eleves").sort((a,b)=>nom(a).localeCompare(nom(b)));
  return `<div class="bar"><h2>Élèves</h2>
@@ -326,7 +327,7 @@ function fiche(id,tab="infos"){
   <div class="f2"><label>Niveau technique<select id="e_np"><option value="">Selon son grade</option>${[...Array(13).keys()].slice(1).map(n=>`<option value="${n}" ${Number(e.niveauPratique)===n?"selected":""}>Niveau ${n}</option>`).join("")}</select></label></div>
   <div class="chips" style="margin:6px 0 12px">${CATS.map(c=>`<label class="chip" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-deb value="${esc(c)}" ${(e.debloque||[]).includes(c)?"checked":""} style="width:auto"> ${esc(c)} débloqué</label>`).join("")}</div>
   <label><input id="e_act" type="checkbox" ${e.actif!==false?"checked":""} style="width:auto"> Élève actif</label>`;
-  foot=`${id?`<button type="button" data-a="delEleve" data-id="${esc(id)}">Supprimer</button>`:""}<span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="p" data-a="saveEleve" data-id="${esc(id||"")}">Enregistrer</button>`}
+  foot=`${id?`<button type="button" data-a="delEleve" data-id="${esc(id)}">Supprimer</button><button type="button" data-a="apercu" data-id="${esc(id)}">Voir son espace élève</button>`:""}<span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="p" data-a="saveEleve" data-id="${esc(id||"")}">Enregistrer</button>`}
  if(tab==="suivi"){const progs=coursFaits().concat(vals("cours").filter(c=>c.statut!=="fait")).filter(c=>c.programmes?.[e.id]).sort((a,b)=>a.date<b.date?1:-1).slice(0,10);const s=stat(e),ths=Object.entries(s.th).sort((a,b)=>b[1]-a[1]),tm=Math.max(1,...ths.map(x=>x[1]));
   body=`<div class="kpis" style="margin:0"><div class="card kpi"><b>${s.h} h</b><span>sur ${s.cible} h vers le grade suivant${s.hs?` (dont ${s.hs} h de stage)`:""}</span></div><div class="card kpi"><b>${s.ass===null?"—":s.ass+"%"}</b><span>assiduité 90 jours</span></div><div class="card kpi"><b>${esc(s.last?fds(s.last):"—")}</b><span>dernière présence</span></div></div>
   <div class="pr"><i style="width:${s.pct}%"></i></div>
@@ -446,6 +447,7 @@ const A={
  async csvEleves(){await exp("eleves.csv",[["Prénom","Nom","Grade","Téléphone","E-mail","Adresse","Naissance","Urgence","Inscription","Dernier passage","Cotisation","Assurance","Heures vers grade","Assiduité 90j","Actif"],...vals("eleves").map(e=>{const s=stat(e);return[e.prenom,e.nom,gname(e.grade||0),e.tel,e.email,e.adresse,e.naissance,e.urgence,e.inscription,e.dernierPassage,cotis(e)[0],e.assurance,s.h,s.ass??"",e.actif===false?"non":"oui"]})])},
  async csvPres(){const el=vals("eleves").sort((a,b)=>nom(a).localeCompare(nom(b)));const cf=coursFaits();await exp("presences.csv",[["Date","Séance",...el.map(nom)],...cf.map(c=>[c.date,c.titre||"Cours",...el.map(e=>c.presences?.[e.id]||"")])])},
  async csvMat(){await exp("materiel.csv",[["Article","Catégorie","Quantité","État","Emplacement","Prêté à","Prix"],...vals("materiel").map(m=>[m.nom,m.categorie,m.quantite,m.etat,m.emplacement,m.pretA&&S.eleves[m.pretA]?nom(S.eleves[m.pretA]):"",m.prix])])},
+ apercu:d=>{sessionStorage.setItem("wt-apercu",d.id);location.hash="accueil";location.reload()},
  hper:d=>{hp=Number(d.d);render()},
  appel:()=>{qInit();if(location.hash==="#appel")render();else location.hash="appel"},
  qtap:(d,b)=>{Q.pres[d.id]=Q.pres[d.id]==="P"?undefined:"P";if(!Q.pres[d.id])delete Q.pres[d.id];render()},

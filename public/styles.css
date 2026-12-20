@@ -116,3 +116,4 @@ dialog::backdrop{background:#0009}
 .pr.low i{background:var(--bad)}
 .hper{display:flex;gap:6px;align-items:center;justify-content:center}.hper button{min-height:40px;border-radius:99px;padding:0 18px}.hper button.on{background:var(--red);color:#fff;border-color:var(--red)}
 .hpct .pr i{background:var(--ok)}.hpct .pr.low i{background:var(--bad)}
+.apercu{position:sticky;top:0;z-index:50;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 16px;background:var(--gold,#c9a227);color:#1b1516;font-weight:600}.apercu button{min-height:40px}

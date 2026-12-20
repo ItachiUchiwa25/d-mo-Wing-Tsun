@@ -175,7 +175,19 @@ onAuthStateChanged(auth, (user) => {
     started = u.role;
     $("tools").hidden = false;
     isSupported().then((ok) => ok && onMessage(getMessaging(app), (p) => toast(p.notification?.title ? `${p.notification.title} : ${p.notification.body || ""}` : "Nouveau message"))).catch(() => {});
-    if (u.role === "prof") {
+    const apercu = u.role === "prof" ? sessionStorage.getItem("wt-apercu") : null;
+    if (apercu) {
+      // Aperçu de l'espace d'un élève par le prof : lecture seule, rien n'est enregistré.
+      $("sub").textContent = "Aperçu de l'espace élève";
+      const ro = (k) => () => { setTimeout(() => toast("Aperçu : rien n'est enregistré"), 0); return k === "add" ? "apercu" : Promise.resolve(); };
+      const roApi = { ...api, set: ro(), add: ro("add"), del: ro(), update: (col, id, data) => (Object.keys(data).join() === "lu" ? Promise.resolve() : ro()()) };
+      const bar = document.createElement("div");
+      bar.className = "apercu";
+      bar.innerHTML = '<span>Vous voyez l\'appli comme cet élève (aperçu, rien n\'est enregistré).</span><button type="button" class="p">Revenir à l\'espace prof</button>';
+      bar.querySelector("button").onclick = () => { sessionStorage.removeItem("wt-apercu"); location.hash = "accueil"; location.reload(); };
+      document.body.prepend(bar);
+      startEleve(roApi, apercu, user.uid);
+    } else if (u.role === "prof") {
       $("sub").textContent = "Espace professeur";
       $("nav").innerHTML = [["accueil", "Accueil"], ["eleves", "Élèves"], ["cours", "Cours &amp; appel"], ["techniques", "Techniques"], ["materiel", "Matériel"], ["stages", "Stages"], ["rappels", "Cotisations"], ["stats", "Statistiques"], ["reglages", "Réglages"]].map(([h, l]) => `<a href="#${h}">${l}</a>`).join("");
       startProf(api);
