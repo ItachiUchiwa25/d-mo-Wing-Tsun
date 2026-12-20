@@ -223,7 +223,6 @@ onAuthStateChanged(auth, (user) => {
     $("tools").hidden = false;
     isSupported().then((ok) => ok && onMessage(getMessaging(app), (p) => {
       const d = { ...(p.notification || {}), ...(p.data || {}) };
-      toast(d.title ? `${d.title} : ${d.body || ""}` : "Nouveau message");
       // Appli ouverte : on montre aussi la notification du téléphone (écran de verrouillage, barre du haut).
       navigator.serviceWorker?.ready.then((r) => r.showNotification(d.title || "Wing Tsun Loverval", { body: d.body || "", icon: "/icons/logo-192.png", badge: "/icons/badge-96.png", tag: d.tag || undefined, vibrate: [200, 100, 200], data: { url: d.url || "/" } })).catch(() => {});
     })).catch(() => {});
