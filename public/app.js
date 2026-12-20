@@ -71,30 +71,22 @@ const api = {
 };
 
 /* ---------- Connexion ---------- */
-function welcome() {
-  $("tools").hidden = true;
-  $("nav").innerHTML = "";
-  $("main").innerHTML = `<div class="auth"><div class="card"><h2>Bienvenue au club</h2><p class="small">Choisissez votre entrée.</p>
-    <button class="p" id="w_prof">Entrée professeur</button><button class="p" id="w_el">Entrée élève</button></div></div>`;
-  $("w_prof").onclick = () => authScreen("in", "", "prof");
-  $("w_el").onclick = () => authScreen("in", "", "eleve");
-}
-function authScreen(tab = "in", msg = "", who = "eleve") {
+function welcome() { authScreen("in"); }
+// Une seule connexion : après la connexion, l'appli ouvre l'espace prof ou l'espace élève selon le compte.
+function authScreen(tab = "in", msg = "") {
   $("tools").hidden = true;
   $("nav").innerHTML = "";
   $("main").innerHTML = `<div class="auth"><form class="card" id="af">
-    <h2>${who === "prof" ? (tab === "in" ? "Entrée professeur" : "Créer mon compte professeur") : tab === "in" ? "Entrée élève" : "Créer mon compte élève"}</h2>
+    <h2>${tab === "in" ? "Connexion" : "Créer mon compte"}</h2>
     <label>E-mail<input id="a_mail" type="email" autocomplete="email" required></label>
     <label>Mot de passe<input id="a_pw" type="password" autocomplete="${tab === "in" ? "current-password" : "new-password"}" minlength="6" required></label>
-    ${tab === "up" && who === "eleve" ? `<label>Code d'accès donné par Seb<input id="a_code" autocomplete="off" placeholder="ABCD-EFGH" style="text-transform:uppercase"></label>` : ""}
+    ${tab === "up" ? `<label>Code d'accès donné par Seb<input id="a_code" autocomplete="off" placeholder="ABCD-EFGH" style="text-transform:uppercase"></label><p class="small mute" style="margin-top:-6px">Élève : entrez votre code. Professeur : laissez vide.</p>` : ""}
     <p class="err" id="a_err">${esc(msg)}</p>
     <button class="p">${tab === "in" ? "Se connecter" : "Créer mon compte"}</button>
-    <button type="button" id="a_sw">${tab === "in" ? (who === "eleve" ? "Première fois ? Créer mon compte avec mon code" : "Première fois ? Créer mon compte") : "J'ai déjà un compte"}</button>
-    <button type="button" class="x" id="a_back">← Changer d'entrée</button>
+    <button type="button" id="a_sw">${tab === "in" ? "Première fois ? Créer mon compte" : "J'ai déjà un compte"}</button>
     ${tab === "in" ? `<button type="button" class="x" id="a_fg">Mot de passe oublié</button>` : ""}
   </form></div>`;
-  if ($("a_sw")) $("a_sw").onclick = () => authScreen(tab === "in" ? "up" : "in", "", who);
-  $("a_back").onclick = welcome;
+  $("a_sw").onclick = () => authScreen(tab === "in" ? "up" : "in", "");
   if ($("a_fg")) $("a_fg").onclick = async () => {
     const m = $("a_mail").value.trim();
     if (!m) { $("a_err").textContent = "Entrez d'abord votre e-mail."; return; }
@@ -108,7 +100,6 @@ function authScreen(tab = "in", msg = "", who = "eleve") {
       if (tab === "in") await signInWithEmailAndPassword(auth, m, p);
       else {
         pendingCode = ($("a_code")?.value || "").trim().toUpperCase();
-        pendingProf = who === "prof";
         await createUserWithEmailAndPassword(auth, m, p);
       }
     } catch (e) {
@@ -117,7 +108,7 @@ function authScreen(tab = "in", msg = "", who = "eleve") {
     }
   };
 }
-let pendingCode = "", pendingProf = false;
+let pendingCode = "";
 
 async function linkCode(user, c) {
   const inv = await getDoc(doc(db, "invitations", c));
@@ -138,7 +129,6 @@ function codeScreen(user, msg = "") {
     <button type="button" id="askProf">Je suis professeur : demander l'accès</button><p class="small ok" id="askMsg"></p>
     <p class="small mute">Identifiant du compte : ${esc(user.uid)}</p></div></div>`;
   $("askProf").onclick = askProf;
-  if (pendingProf) { pendingProf = false; askProf(); }
   async function askProf() {
     try { await setDoc(doc(db, "demandes", user.uid), { email: user.email || "", cree: new Date().toISOString() }); $("askMsg").textContent = "Demande envoyée. Dès qu'elle est acceptée, l'espace professeur s'ouvre."; }
     catch { $("askMsg").textContent = "Demande déjà envoyée, ou pas de connexion internet. Si elle est déjà partie, il suffit d'attendre qu'elle soit acceptée."; }

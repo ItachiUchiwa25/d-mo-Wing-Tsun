@@ -297,9 +297,9 @@ V.reglages=()=>{const c=cfg();return `<h2>Réglages du club</h2><form id="cfgf" 
  <h3>Heures de cours et de stage requises avant le passage suivant</h3>
  <div class="f2">${[...Array(13).keys()].map(g=>`<label>${gname(g)} → suivant<input type="number" min="0" name="hg" data-g="${g}" value="${Number(c.heures[g])||0}"></label>`).join("")}</div>
  <div><button class="p">Enregistrer les réglages</button></div></form>
- <div class="card mb" style="margin-top:16px"><h3>Demandes d'accès professeur</h3>${vals("demandes").length?vals("demandes").map(q=>`<div class="bar" style="margin:6px 0"><span><b>${esc(q.email||"?")}</b> <span class="small mute">${esc(q.cree?fds(q.cree.slice(0,10)):"")}</span></span><button class="p s" data-a="dOk" data-id="${esc(q.id)}">Donner l'accès prof</button><button class="s" data-a="dNo" data-id="${esc(q.id)}">Refuser</button></div>`).join(""):'<p class="small mute">Aucune demande. Pour Seb : il ouvre l\'appli, crée son compte avec « Entrée professeur », puis touche « Je suis professeur : demander l\'accès ». Sa demande apparaît ici.</p>'}</div>
+ <div class="card mb" style="margin-top:16px"><h3>Demandes d'accès professeur</h3>${vals("demandes").length?vals("demandes").map(q=>`<div class="bar" style="margin:6px 0"><span><b>${esc(q.email||"?")}</b> <span class="small mute">${esc(q.cree?fds(q.cree.slice(0,10)):"")}</span></span><button class="p s" data-a="dOk" data-id="${esc(q.id)}">Donner l'accès prof</button><button class="s" data-a="dNo" data-id="${esc(q.id)}">Refuser</button></div>`).join(""):'<p class="small mute">Aucune demande. Pour Seb : il ouvre l\'appli, touche « Première fois ? Créer mon compte » (sans code), puis « Je suis professeur : demander l\'accès ». Sa demande apparaît ici.</p>'}</div>
  <form id="profAdd" class="card mb" style="margin-top:16px"><h3>Ajouter un professeur avec son identifiant</h3>
- <p class="small">La personne crée son compte via « Entrée élève », sans code. L'appli lui affiche alors son identifiant : collez-le ici.</p>
+ <p class="small">Solution de secours : la personne crée son compte sans code, l'appli lui affiche son identifiant, collez-le ici.</p>
  <label>Identifiant du compte<input id="p_uid" autocomplete="off"></label><div><button class="p">Donner l'accès professeur</button></div></form>`};
 
 /* ---------- Fenêtres ---------- */
