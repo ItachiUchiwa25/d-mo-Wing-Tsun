@@ -140,6 +140,7 @@ V.accueil=()=>{
   <p class="small mute" style="margin-bottom:0">% calculé sur les cours où l'élève est attendu (1 ou 2 cours par semaine). Les plus bas en haut.</p></section>
  <section class="card hcard"><h3>Techniques · ${lbl}</h3>
   ${!vals("techniques").length?'<p class="small mute">Aucune technique enregistrée.</p>':!ts.used?`<p class="small mute">Pas encore de techniques notées dans les cours de la période (${ts.n} cours). Elles se remplissent quand Seb note les techniques d'un cours.</p>`:`<div class="f2"><div><h4>Les plus vues</h4>${tl(ts.plus,"ok")}</div><div><h4>Les moins vues</h4>${tl(ts.moins,"warn")}</div></div>`}</section>
+ ${(()=>{const w=vals("messages").filter(m=>m.de==="eleve"&&!m.lu&&S.eleves[m.eleveId]).sort((a,b)=>(a.cree||"")<(b.cree||"")?1:-1);return w.length?`<section class="card hcard al"><h3>De la part des élèves (${w.length})</h3><ul class="hlist">${w.map(m=>`<li><span><b>${esc(nom(S.eleves[m.eleveId]))}</b> · <span class="small mute">${esc(m.type||"Message")} · ${esc(fds(m.date))}</span><br><span class="small" style="white-space:pre-wrap">${esc(m.texte)}</span></span><button class="s" data-a="mVu" data-id="${esc(m.id)}">Vu</button></li>`).join("")}</ul></section>`:""})()}
  ${vals("inscriptions").length?`<a href="#eleves" class="card hcard al" style="color:inherit;text-decoration:none"><b>${vals("inscriptions").length}</b> nouvelle${vals("inscriptions").length>1?"s":""} inscription${vals("inscriptions").length>1?"s":""} à activer</a>`:""}
  ${vals("demandes").length?`<a href="#reglages" class="card hcard al" style="color:inherit;text-decoration:none"><b>${vals("demandes").length}</b> demande d'accès professeur à accepter</a>`:""}
  ${nd?`<a href="#rappels" class="card hcard al" style="color:inherit;text-decoration:none"><b>${nd}</b> rappel${nd>1?"s":""} cotisation / assurance à envoyer</a>`:""}
@@ -514,6 +515,7 @@ const A={
  iNo:d=>{api.del("inscriptions",d.id);toast("Inscription refusée")},
  dOk:d=>{const q=S.demandes[d.id];api.set("users",d.id,{role:"prof",email:q?.email||""});api.del("demandes",d.id);toast("Accès professeur donné")},
  dNo:d=>{api.del("demandes",d.id);toast("Demande refusée")},
+ mVu:d=>{api.update("messages",d.id,{lu:true})},
  gtg:(d,b)=>{const s=new Set(modal.gp);s.has(d.id)?s.delete(d.id):s.add(d.id);modal.gp=[...s];b.classList.toggle("on")},
  itg:(d,b)=>{const s=new Set(modal.ins);s.has(d.id)?s.delete(d.id):s.add(d.id);modal.ins=[...s];b.classList.toggle("on");$("icnt").textContent=s.size},
  async saveStage(d){if(!fv("s_tit")){toast("Indiquez un titre");return}const u=fv("s_doc");await save("stages",{...(d.id?S.stages[d.id]:{}),...(d.id?{id:d.id}:{}),titre:fv("s_tit"),date:fv("s_date"),heure:fv("s_h"),prix:fv("s_px"),prixPassage:fv("s_pg"),lieu:fv("s_lieu"),doc:/^https:\/\//.test(u)?u:"",rappels:$("s_rap").checked,heures:Number(fv("s_hr"))||0,inscrits:modal.ins,...(modal.prs||S.stages[d.id]?.date<=today()?{presents:[...new Set([...(modal.prs||modal.ins),...(modal.gp||[])])]}:{}),passages:[...new Set([...(S.stages[d.id]?.passages||[]),...(modal.gp||[])])]});

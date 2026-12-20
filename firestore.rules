@@ -48,6 +48,8 @@ service cloud.firestore {
     match /eleves/{id} {
       allow read: if isProf() || myEleve() == id;
       allow write: if isProf();
+      // L'élève peut mettre à jour ses coordonnées, rien d'autre (pas le grade, les heures ou la cotisation).
+      allow update: if myEleve() == id && onlyChanged(["tel", "email", "adresse", "urgence", "medical", "maj"]);
     }
 
     match /notes/{id} { allow read, write: if isProf(); }

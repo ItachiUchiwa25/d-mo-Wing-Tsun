@@ -66,11 +66,22 @@ export function startEleve(api, eleveId, uid) {
       ${s.doc && /^https:\/\//.test(s.doc) ? `<a href="${esc(s.doc)}" target="_blank" rel="noopener">Affiche</a>` : ""}</div>${ins ? '<p class="ok small">Tu es inscrit, à bientôt au stage !</p>' : ""}</div>`;
     }).join("")}</div>` : '<p class="empty">Aucun stage prévu pour le moment.</p>'}`;
   };
-  V.profil = () => `<h2>Mes coordonnées</h2><div class="card mb" style="margin-top:14px">
-    ${[["Nom", `${me.prenom || ""} ${me.nom || ""}`], ["Téléphone", me.tel], ["E-mail", me.email], ["Adresse", me.adresse], ["Contact d'urgence", me.urgence], ["Inscrit depuis", fd(me.inscription)], ["Formule", { "2": "2 cours par semaine", "1": "1 cours par semaine, jour au choix", j1: "1 cours par semaine, le lundi", j2: "1 cours par semaine, le mardi", j3: "1 cours par semaine, le mercredi", j4: "1 cours par semaine, le jeudi", j5: "1 cours par semaine, le vendredi", j6: "1 cours par semaine, le samedi", j0: "1 cours par semaine, le dimanche" }[me.formule || "2"]], ["Cotisation", me.cotisationEcheance ? (me.cotisationEcheance < new Date().toISOString().slice(0, 10) ? "en retard, " : "") + "valable jusqu'au " + fd(me.cotisationEcheance) : "—"], ["Paiement", { mois: "par mois", trimestre: "par trimestre", annee: "par année" }[me.paiement] || "—"], ["Assurance", me.assurance ? "jusqu'au " + fd(me.assurance) : "—"]].map(([k, v]) => `<p style="margin:0"><span class="small mute">${k}</span><br>${esc(v || "—")}</p>`).join("")}
-    <p class="small mute">Une erreur ? Préviens Seb, il la corrigera dans ta fiche.</p></div>`;
+  V.profil = () => `<h2>Mes coordonnées</h2>
+    <form class="card mb" id="coord" style="margin-top:14px"><p style="margin:0 0 8px"><b>${esc(`${me.prenom || ""} ${me.nom || ""}`)}</b></p>
+    <label>Téléphone<input id="p_tel" type="tel" value="${esc(me.tel || "")}" required></label>
+    <label>E-mail de contact<input id="p_mail" type="email" value="${esc(me.email || "")}" required></label>
+    <label>Adresse<input id="p_adr" value="${esc(me.adresse || "")}" required></label>
+    <label>Contact d'urgence (nom et téléphone)<input id="p_urg" value="${esc(me.urgence || "")}"></label>
+    <label>Infos médicales / blessures<textarea id="p_med">${esc(me.medical || "")}</textarea></label>
+    <button class="p">Enregistrer mes coordonnées</button><p class="small mute">Seb voit tout de suite la mise à jour dans ta fiche.</p></form>
+    <div class="card mb">
+    ${[["Inscrit depuis", fd(me.inscription)], ["Formule", { "2": "2 cours par semaine", "1": "1 cours par semaine, jour au choix", j1: "1 cours par semaine, le lundi", j2: "1 cours par semaine, le mardi", j3: "1 cours par semaine, le mercredi", j4: "1 cours par semaine, le jeudi", j5: "1 cours par semaine, le vendredi", j6: "1 cours par semaine, le samedi", j0: "1 cours par semaine, le dimanche" }[me.formule || "2"]], ["Cotisation", me.cotisationEcheance ? (me.cotisationEcheance < new Date().toISOString().slice(0, 10) ? "en retard, " : "") + "valable jusqu'au " + fd(me.cotisationEcheance) : "—"], ["Paiement", { mois: "par mois", trimestre: "par trimestre", annee: "par année" }[me.paiement] || "—"], ["Assurance", me.assurance ? "jusqu'au " + fd(me.assurance) : "—"]].map(([k, v]) => `<p style="margin:0"><span class="small mute">${k}</span><br>${esc(v || "—")}</p>`).join("")}
+    <p class="small mute">Grade, heures, cotisation et assurance sont gérés par Seb.</p></div>`;
 
   function render() {
+    // Ne pas effacer ce que l'élève est en train de taper : on redessine quand il quitte le champ.
+    const ae = document.activeElement;
+    if (me && ae && $("main").contains(ae) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) { ae.addEventListener("blur", render, { once: true }); return; }
     if (!me) { $("main").innerHTML = '<p class="empty">Chargement de ta fiche…</p>'; return; }
     let v = location.hash.slice(1) || "accueil";
     if (!V[v]) v = "accueil";
@@ -81,6 +92,19 @@ export function startEleve(api, eleveId, uid) {
     if (v === "messages") Object.values(msgs).filter((m) => m.de !== "eleve" && !m.lu).forEach((m) => api.update("messages", m.id, { lu: true }));
   }
   addEventListener("hashchange", render);
+  document.addEventListener("submit", (ev) => {
+    if (ev.target.id !== "coord") return;
+    ev.preventDefault();
+    const o = { tel: $("p_tel").value.trim(), email: $("p_mail").value.trim(), adresse: $("p_adr").value.trim(), urgence: $("p_urg").value.trim(), medical: $("p_med").value.trim(), maj: new Date().toISOString() };
+    if (!o.tel || !o.email || !o.adresse) { toast("Téléphone, e-mail et adresse sont obligatoires"); return; }
+    const L = { tel: "téléphone", email: "e-mail", adresse: "adresse", urgence: "contact d'urgence", medical: "infos médicales" };
+    const ch = Object.keys(L).filter((k) => (me[k] || "") !== o[k]);
+    if (!ch.length) { toast("Rien n'a changé"); return; }
+    api.update("eleves", eleveId, o);
+    // Prévient Seb : message visible sur son Accueil (et notification quand elles seront branchées).
+    api.add("messages", { eleveId, de: "eleve", type: "Coordonnées modifiées", texte: ch.map((k) => `${L[k]} : ${me[k] || "—"} → ${o[k] || "—"}`).join("\n"), date: today(), lu: false, cree: new Date().toISOString(), uid });
+    toast("Coordonnées enregistrées, Seb est prévenu");
+  });
   document.addEventListener("submit", (ev) => {
     if (ev.target.id !== "dem") return;
     ev.preventDefault();
