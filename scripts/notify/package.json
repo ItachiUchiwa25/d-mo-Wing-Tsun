@@ -1,0 +1,9 @@
+{
+  "name": "wing-tsun-notify",
+  "private": true,
+  "type": "commonjs",
+  "main": "index.js",
+  "dependencies": {
+    "firebase-admin": "^14.7.0"
+  }
+}

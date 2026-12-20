@@ -1,0 +1,96 @@
+// Notifications sans forfait Blaze : lancé par GitHub Actions toutes les 10 minutes (voir .github/workflows/notifications.yml).
+// 1. Envoie une notification pour chaque nouveau message (de Seb, d'un rappel, ou d'un élève vers les profs).
+// 2. Une fois par jour, à partir de 9h (heure de Bruxelles) : crée les rappels d'assurance, de cotisation et de stage.
+// Le dépôt est public : ce script n'écrit JAMAIS de nom, de texte de message ou d'e-mail dans les journaux, seulement des nombres.
+const admin = require("firebase-admin");
+
+admin.initializeApp({ credential: admin.credential.applicationDefault(), projectId: "wing-tsun-loverval" });
+const db = admin.firestore();
+const TZ = "Europe/Brussels";
+const pad = (n) => String(n).padStart(2, "0");
+function brussels(offsetDays = 0) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  const d = new Date(Date.UTC(+p.year, +p.month - 1, +p.day + offsetDays));
+  return { date: `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`, hour: +p.hour };
+}
+const J = (n) => brussels(n).date;
+const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+const fd = (s) => { const [y, m, d] = s.split("-").map(Number); return `${d} ${MOIS[m - 1]} ${y}`; };
+
+async function tokensFor(q) {
+  const out = [];
+  (await q.get()).forEach((u) => (u.data().fcmTokens || []).forEach((t) => out.push({ t, ref: u.ref })));
+  return out;
+}
+let sent = 0, failed = 0;
+async function push(list, title, body, url) {
+  if (!list.length) return;
+  const res = await admin.messaging().sendEach(list.map(({ t }) => ({ token: t, notification: { title, body }, data: { url }, webpush: { fcmOptions: { link: url } } })));
+  sent += res.successCount; failed += res.failureCount;
+  // Retire les jetons qui ne marchent plus (appli désinstallée, notifications coupées).
+  await Promise.all(res.responses.map((r, i) => {
+    const code = r.error?.code || "";
+    return code.includes("registration-token-not-registered") || code.includes("invalid-argument")
+      ? list[i].ref.update({ fcmTokens: admin.firestore.FieldValue.arrayRemove(list[i].t) }) : null;
+  }));
+}
+
+async function rappels() {
+  const t = J(0);
+  const cfgRef = db.doc("config/club"), cfg = (await cfgRef.get()).data() || {};
+  if (cfg.dernierRappel === t) return 0;
+  const club = cfg.nom || "Wing Tsun Loverval";
+  const eleves = (await db.collection("eleves").get()).docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => e.actif !== false);
+  const batch = db.batch();
+  let n = 0;
+  const msg = (eleveId, type, texte) => { n++; batch.set(db.collection("messages").doc(), { eleveId, de: "systeme", type, texte, date: t, lu: false, cree: new Date().toISOString() }); };
+  for (const e of eleves) {
+    const p = e.prenom || "";
+    for (const k of [30, 7, 0]) {
+      if (e.assurance && e.assurance === J(k)) msg(e.id, "Rappel assurance", k ? `Bonjour ${p}, ton assurance pour le ${club} se termine le ${fd(e.assurance)}. Pense à la renouveler pour continuer à t'entraîner.` : `Bonjour ${p}, ton assurance pour le ${club} se termine aujourd'hui. Merci de la renouveler avant le prochain cours.`);
+      // Paiement au mois : rappels J-7 et jour J seulement.
+      if (e.cotisationEcheance && e.cotisationEcheance === J(e.paiement === "mois" && k === 30 ? 7 : k) && !(e.paiement === "mois" && k === 7)) msg(e.id, "Rappel cotisation", k ? `Bonjour ${p}, ta cotisation au ${club} arrive à échéance le ${fd(e.cotisationEcheance)}. Pense à la renouveler.` : `Bonjour ${p}, ta cotisation au ${club} arrive à échéance aujourd'hui. Merci de la renouveler au prochain cours.`);
+    }
+  }
+  const stages = (await db.collection("stages").get()).docs.map((d) => ({ id: d.id, ...d.data() })).filter((s) => s.rappels !== false);
+  for (const s of stages) {
+    const ad = s.lieu || cfg.adresse || "";
+    const waze = ad ? ` Itinéraire : https://waze.com/ul?q=${encodeURIComponent(ad)}&navigate=yes` : "";
+    const ins = s.inscrits || [];
+    if (s.date === J(30)) eleves.forEach((e) => msg(e.id, "Stage dans 1 mois", `${s.titre} le ${fd(s.date)} · ${s.heure || ""}. +${Number(s.heures) || 5} h pour ton grade ! Inscris-toi dans l'onglet Stages.${waze}`));
+    if (s.date === J(7)) eleves.forEach((e) => msg(e.id, "Stage dans 7 jours", ins.includes(e.id) ? `Rappel : ${s.titre} le ${fd(s.date)} · ${s.heure || ""}. À bientôt !${waze}` : `Dernière ligne droite pour t'inscrire à ${s.titre} (${fd(s.date)}).${waze}`));
+    if (s.date === J(1)) eleves.filter((e) => ins.includes(e.id)).forEach((e) => msg(e.id, "Stage demain", `${s.titre} demain · ${s.heure || ""}. Pense à ta tenue et à ta gourde.${waze}`));
+  }
+  batch.set(cfgRef, { dernierRappel: t }, { merge: true });
+  await batch.commit();
+  return n;
+}
+
+async function messages() {
+  // Messages des dernières 24 h pas encore notifiés.
+  const depuis = new Date(Date.now() - 24 * 3600e3).toISOString();
+  const snap = await db.collection("messages").where("cree", ">=", depuis).get();
+  let n = 0;
+  for (const d of snap.docs) {
+    const m = d.data();
+    if (m.notifie) continue;
+    const court = (m.texte || "").slice(0, 140);
+    if (m.de === "eleve") {
+      const e = (await db.doc(`eleves/${m.eleveId}`).get()).data() || {};
+      await push(await tokensFor(db.collection("users").where("role", "==", "prof")), `Demande de ${e.prenom || "un élève"}`, court, "/#accueil");
+    } else if (m.eleveId) {
+      const titre = m.de === "systeme" ? m.type || "Rappel" : `${m.type || "Message"} de Seb`;
+      await push(await tokensFor(db.collection("users").where("eleveId", "==", m.eleveId)), titre, court, "/#messages");
+    }
+    await d.ref.update({ notifie: true });
+    n++;
+  }
+  return n;
+}
+
+(async () => {
+  const b = brussels();
+  const r = b.hour >= 9 || process.env.FORCER_RAPPELS === "1" ? await rappels() : 0;
+  const m = await messages();
+  console.log(`Rappels créés : ${r} · messages traités : ${m} · notifications envoyées : ${sent} · échecs : ${failed}`);
+})().catch((e) => { console.error("Erreur :", e.code || "", e.message?.split("\n")[0] || e); process.exit(1); });

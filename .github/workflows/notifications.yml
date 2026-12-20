@@ -1,0 +1,49 @@
+# Notifications gratuites (sans forfait Blaze) : toutes les 10 minutes, GitHub lance scripts/notify.
+# Les messages arrivent donc sur le téléphone avec 5 à 20 minutes de délai. Les rappels sont créés une fois par jour, après 9h.
+# GitHub met en pause les tâches planifiées d'un dépôt sans activité pendant 60 jours : le job « garder-actif » se réactive lui-même chaque nuit.
+name: Notifications
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: notifications
+  cancel-in-progress: false
+jobs:
+  notifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Clé du compte de service
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+      - name: Envoi
+        working-directory: scripts/notify
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+        run: |
+          npm install --no-audit --no-fund --loglevel=error
+          node index.js
+      - name: Nettoyage
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json"
+  garder-actif:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Réactivation quotidienne
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(date -u +%H)" = "03" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            gh api -X PUT "repos/${{ github.repository }}/actions/workflows/notifications.yml/enable"
+            echo "Tâche réactivée"
+          fi
