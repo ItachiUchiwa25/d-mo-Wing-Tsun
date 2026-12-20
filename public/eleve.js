@@ -27,7 +27,7 @@ export function startEleve(api, eleveId, uid) {
   // Jauge des heures : rouge avant 3/4, orange à partir de 3/4, verte quand les heures du grade sont atteintes. add = heures d'un stage (partie hachurée).
   const colOf = (x, c) => (x >= c ? "g" : x >= c * 0.75 ? "o" : "r");
   const gauge = (h, c, add = 0) => { const pc = (x) => Math.max(0, Math.min(100, (x / c) * 100)), tot = h + add;
-    return `<div class="jauge ${colOf(h, c)} s${colOf(tot, c)}" role="img" aria-label="${Math.min(h, c)} h validées sur ${c} h${add ? `, ${add} h de stage en attente` : ""}"><i style="width:${pc(h)}%"></i>${add ? `<s style="left:${pc(h)}%;width:${pc(tot) - pc(h)}%"></s>` : ""}</div>${add ? `<p class="jl"><b>${Math.min(h, c)} h validées</b> sur ${c} h · <b>+${add} h</b> en attente (partie rayée, le stage)</p>` : ""}`; };
+    return `<div class="jauge ${colOf(h, c)} s${colOf(tot, c)}" role="img" aria-label="${Math.min(h, c)} h validées sur ${c} h${add ? `, ${add} h de stage en attente` : ""}"><i style="width:${pc(h)}%"></i>${add ? `<s style="left:${pc(h)}%;width:${pc(tot) - pc(h)}%"></s>` : ""}</div>`; };
   const projTxt = (st) => { const p = proj(st), r = (x) => Math.round(x * 10) / 10, ins = (st.inscrits || []).includes(eleveId), small = '<br><span class="small mute">Les heures comptent quand Seb valide ta présence le jour du stage.</span>';
     if (p.h >= p.c) return `<div class="verdict ok"><b>✅ Tu as déjà tes ${p.c} h : tu peux passer ton grade !</b><br>Le stage te fera encore progresser. Parles-en à Seb.</div>`;
     if (p.ok) return `<div class="verdict ok"><b>🥋 ${ins ? "Avec ce stage" : "Viens au stage"} : +${p.add} h, tu atteins tes ${p.c} h et tu peux passer ton grade !</b><br>Tu as ${r(p.h)} h, il ne t'en manque que ${r(p.c - p.h)}.${small}</div>`;
@@ -36,11 +36,11 @@ export function startEleve(api, eleveId, uid) {
     const s = me.suivi || {}, th = Object.entries(s.themes || {}).sort((a, b) => b[1] - a[1]), tm = Math.max(1, ...th.map((x) => x[1]));
     const last = Object.values(msgs).filter((m) => m.de !== "eleve").sort((a, b) => ((a.cree || a.date) < (b.cree || b.date) ? 1 : -1))[0];
     return `<div class="bar"><h2>Bonjour ${esc(me.prenom || "")}</h2></div>
-    <div class="card"><p style="margin:0 0 6px"><b>${gname(me.grade || 0)}</b> · vers le ${gname((me.grade || 0) + 1)}</p>
-      ${gauge(Number(s.heures) || 0, Number(s.cible) || 90)}
-      ${s.total != null ? `<p class="small" style="margin:0 0 4px">🥋 <b>${Number(s.total)} h de pratique au total</b></p>` : ""}
-      <p class="small">${Number(s.heures) || 0} h sur ${Number(s.cible) || 90} h${s.heuresStage ? ` (dont ${Number(s.heuresStage)} h de stage)` : ""}. Encore ${Math.max(0, Math.round(((Number(s.cible) || 90) - (Number(s.heures) || 0)) * 10) / 10)} h.</p>
-      ${Object.values(stages).filter((x) => x.date >= today()).sort((a, b) => (a.date < b.date ? -1 : 1)).slice(0, 1).map((x) => { const p = proj(x), ins = (x.inscrits || []).includes(eleveId); if (p.h >= p.c) return ""; return `<p class="small" style="margin:12px 0 0">${ins ? "Inscrit au" : "Prochain"} stage, ${esc(fds(x.date))} (${esc(x.titre || "")}) :</p>${gauge(p.h, p.c, p.add)}${projTxt(x)}${ins ? "" : '<a href="#stages" class="small">Voir le stage et m\'inscrire</a>'}`; }).join("")}</div>
+    ${(() => { const h = Number(s.heures) || 0, c = Number(s.cible) || 90, ns = Object.values(stages).filter((x) => x.date >= today()).sort((a, b) => (a.date < b.date ? -1 : 1))[0], p = ns && h < c ? proj(ns) : null, r = (x) => Math.round(x * 10) / 10;
+      return `<div class="card"><p style="margin:0 0 6px"><b>${gname(me.grade || 0)}</b> · vers le ${gname((me.grade || 0) + 1)}</p>
+      ${gauge(h, c, p ? p.add : 0)}
+      <p class="small" style="margin:4px 0">${r(Math.min(h, c))} h sur ${c} h${h >= c ? " : <b>tu peux passer ton grade !</b>" : `. Encore ${r(c - h)} h.`}${s.total ? ` · 🥋 ${Number(s.total)} h de pratique au total` : ""}</p>
+      ${p ? `<a href="#stages" class="stline ${p.ok ? "ok" : ""}">🥋 Stage ${esc(fds(ns.date))} : +${p.add} h ${p.ok ? "→ tu peux passer ton grade !" : `→ ${p.t} h sur ${c}`}${(ns.inscrits || []).includes(eleveId) ? " · inscrit ✓" : " · m'inscrire ›"}</a>` : ""}</div>`; })()}
     <div class="kpis" style="margin-top:14px"><div class="card kpi"><b>${s.assiduite == null ? "—" : Number(s.assiduite) + "%"}</b><span>présence sur 3 mois</span></div><div class="card kpi"><b>${esc(s.derniere ? fds(s.derniere) : "—")}</b><span>dernier cours</span></div></div>
     ${me.objectif ? `<p class="note"><b>Mon prochain objectif :</b> ${esc(me.objectif)}</p>` : ""}
     ${last ? `<div class="card msgc ${last.lu ? "lu" : ""}" style="margin:14px 0"><p class="small mute" style="margin:0">${esc(fds(last.date))} · ${esc(last.type || "Message")} de Seb</p><p style="white-space:pre-wrap">${esc(last.texte)}</p><a href="#messages">Voir tous les messages</a></div>` : ""}

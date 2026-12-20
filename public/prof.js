@@ -66,7 +66,8 @@ function stat(e,days=90){
  const hist=cf.filter(x=>x.presences?.[e.id]).slice(-8).reverse().map(x=>({date:x.date,s:x.presences[e.id],id:x.id}));
  const last=cf.filter(x=>x.presences?.[e.id]==="P").pop();
  const th={};cf.forEach(x=>{if(x.presences?.[e.id]==="P")Object.entries(x.themes||{}).forEach(([k,v])=>th[k]=(th[k]||0)+Number(v||0))});
- let tot=Number(e.heuresTotalesAvant)||0;cf.forEach(x=>{if(x.presences?.[e.id]==="P")tot+=(Number(x.duree)||120)/60});vals("stages").forEach(x=>{if(x.date<=today()&&(x.presents||[]).includes(e.id))tot+=Number(x.heures)||Number(c.heuresStage)||5});
+ // Total depuis le début : heures d'avant l'appli (ou, si non remplies et aucun passage fait dans l'appli, les heures reprises du grade en cours) + tout ce qui est noté dans l'appli.
+ let tot=Number(e.heuresTotalesAvant)||(!(e.historiqueGrades||[]).length?Number(e.heuresInitiales)||0:0);cf.forEach(x=>{if(x.presences?.[e.id]==="P")tot+=(Number(x.duree)||120)/60});vals("stages").forEach(x=>{if(x.date<=today()&&(x.presents||[]).includes(e.id))tot+=Number(x.heures)||Number(c.heuresStage)||5});
  return{h:Math.round(h*10)/10,tot:Math.round(tot*10)/10,hs,cible,pct:Math.min(100,Math.round(h/cible*100)),ass,p,ex,n:per.length,hist,last:last?.date,th}}
 function cotis(e){
  /* statut calculé uniquement à partir de la date de validité */
