@@ -76,7 +76,7 @@ function welcome() { authScreen("in"); }
 function authScreen(tab = "in", msg = "") {
   $("tools").hidden = true;
   $("nav").innerHTML = "";
-  $("main").innerHTML = `<div class="auth"><form class="card" id="af">
+  $("main").innerHTML = `<div class="auth"><img class="splash" src="/icons/logo-complet.jpg" alt="Kung Fu Wing Tsun Loverval, école officielle de l'OWWT"><form class="card" id="af">
     <h2>${tab === "in" ? "Connexion" : "Créer mon compte"}</h2>
     <label>E-mail<input id="a_mail" type="email" autocomplete="email" value="${esc(tab === "in" ? localStorage.getItem("wt-mail") || "" : "")}" required></label>
     <label>Mot de passe<span class="pwbox"><input id="a_pw" type="password" autocomplete="${tab === "in" ? "current-password" : "new-password"}" minlength="6" required><button type="button" id="a_eye" class="eye" aria-label="Afficher le mot de passe" aria-pressed="false">👁</button></span></label>
