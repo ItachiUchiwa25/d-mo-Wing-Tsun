@@ -25,6 +25,13 @@ service cloud.firestore {
       allow delete: if isProf();
     }
 
+    // Demande d'accès professeur : la personne connectée crée sa propre demande, un professeur l'accepte ou la refuse.
+    match /demandes/{uid} {
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(["email", "cree"]);
+      allow read, delete: if isProf();
+    }
+
     match /invitations/{code} {
       allow get: if signedIn();
       allow list, write: if isProf();

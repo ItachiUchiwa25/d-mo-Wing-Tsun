@@ -38,6 +38,7 @@ export function startEleve(api, eleveId, uid) {
     return `<div class="bar"><h2>Bonjour ${esc(me.prenom || "")}</h2></div>
     <div class="card"><p style="margin:0 0 6px"><b>${gname(me.grade || 0)}</b> · vers le ${gname((me.grade || 0) + 1)}</p>
       ${gauge(Number(s.heures) || 0, Number(s.cible) || 90)}
+      ${s.total != null ? `<p class="small" style="margin:0 0 4px">🥋 <b>${Number(s.total)} h de pratique au total</b></p>` : ""}
       <p class="small">${Number(s.heures) || 0} h sur ${Number(s.cible) || 90} h${s.heuresStage ? ` (dont ${Number(s.heuresStage)} h de stage)` : ""}. Encore ${Math.max(0, Math.round(((Number(s.cible) || 90) - (Number(s.heures) || 0)) * 10) / 10)} h.</p>
       ${Object.values(stages).filter((x) => x.date >= today()).sort((a, b) => (a.date < b.date ? -1 : 1)).slice(0, 1).map((x) => { const p = proj(x), ins = (x.inscrits || []).includes(eleveId); if (p.h >= p.c) return ""; return `<p class="small" style="margin:12px 0 0">${ins ? "Inscrit au" : "Prochain"} stage, ${esc(fds(x.date))} (${esc(x.titre || "")}) :</p>${gauge(p.h, p.c, p.add)}${projTxt(x)}${ins ? "" : '<a href="#stages" class="small">Voir le stage et m\'inscrire</a>'}`; }).join("")}</div>
     <div class="kpis" style="margin-top:14px"><div class="card kpi"><b>${s.assiduite == null ? "—" : Number(s.assiduite) + "%"}</b><span>présence sur 3 mois</span></div><div class="card kpi"><b>${esc(s.derniere ? fds(s.derniere) : "—")}</b><span>dernier cours</span></div></div>

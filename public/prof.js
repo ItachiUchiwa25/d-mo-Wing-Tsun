@@ -2,7 +2,7 @@
 export function startProf(api){
 
 const CATS=["Formes","Chi Sao","Mouvements de bras","Déplacements","Défenses","Sparring","Jambes et armes"];
-const COLS=["eleves","notes","techniques","materiel","cours","stages","config","messages"];let NOTES={};
+const COLS=["eleves","notes","techniques","materiel","cours","stages","config","messages","demandes"];let NOTES={};
 const DEF_CFG={nom:"Wing Tsun Loverval",adresse:"",horaire:"Lundi et jeudi, 20h00 – 22h00",jours:[1,4],duree:120,heures:{0:90,1:90,2:90,3:90,4:90,5:90,6:90,7:90,8:90,9:90,10:90,11:90,12:90},prixStage:45,prixPassage:15,heuresStage:5};
 const S={};COLS.forEach(c=>S[c]={});
 let loaded=new Set(),view="accueil";
@@ -46,7 +46,7 @@ function boot(){
 /* Résumé de progression recopié dans la fiche, pour que l'élève le voie dans son espace */
 let lastSync={};
 function syncSuivi(){if(loaded.size<COLS.length)return;
- vals("eleves").forEach(e=>{const s=stat(e);const su={heures:s.h,heuresStage:s.hs,cible:s.cible,pct:s.pct,assiduite:s.ass,derniere:s.last||"",historique:s.hist.slice(0,6).map(h=>({date:h.date,s:h.s,t:(S.cours[h.id]?.programmes?.[e.id]?.t||[]).map(id=>S.techniques[id]?.nom).filter(Boolean)})),themes:Object.fromEntries(Object.entries(s.th).map(([k,v])=>[k,Math.round(v/6)/10]))};
+ vals("eleves").forEach(e=>{const s=stat(e);const su={total:s.tot,heures:s.h,heuresStage:s.hs,cible:s.cible,pct:s.pct,assiduite:s.ass,derniere:s.last||"",historique:s.hist.slice(0,6).map(h=>({date:h.date,s:h.s,t:(S.cours[h.id]?.programmes?.[e.id]?.t||[]).map(id=>S.techniques[id]?.nom).filter(Boolean)})),themes:Object.fromEntries(Object.entries(s.th).map(([k,v])=>[k,Math.round(v/6)/10]))};
   const j=JSON.stringify(su);if(j!==JSON.stringify(e.suivi||null)&&lastSync[e.id]!==j){lastSync[e.id]=j;api.update("eleves",e.id,{suivi:su})}})}
 /* ---------- Calculs ---------- */
 const coursFaits=()=>vals("cours").filter(c=>c.statut==="fait").sort((a,b)=>a.date<b.date?-1:1);
@@ -65,7 +65,8 @@ function stat(e,days=90){
  const hist=cf.filter(x=>x.presences?.[e.id]).slice(-8).reverse().map(x=>({date:x.date,s:x.presences[e.id],id:x.id}));
  const last=cf.filter(x=>x.presences?.[e.id]==="P").pop();
  const th={};cf.forEach(x=>{if(x.presences?.[e.id]==="P")Object.entries(x.themes||{}).forEach(([k,v])=>th[k]=(th[k]||0)+Number(v||0))});
- return{h:Math.round(h*10)/10,hs,cible,pct:Math.min(100,Math.round(h/cible*100)),ass,p,ex,n:per.length,hist,last:last?.date,th}}
+ let tot=Number(e.heuresTotalesAvant)||0;cf.forEach(x=>{if(x.presences?.[e.id]==="P")tot+=(Number(x.duree)||120)/60});vals("stages").forEach(x=>{if(x.date<=today()&&(x.presents||[]).includes(e.id))tot+=Number(x.heures)||Number(c.heuresStage)||5});
+ return{h:Math.round(h*10)/10,tot:Math.round(tot*10)/10,hs,cible,pct:Math.min(100,Math.round(h/cible*100)),ass,p,ex,n:per.length,hist,last:last?.date,th}}
 function cotis(e){
  /* statut calculé uniquement à partir de la date de validité */
  if(!e.cotisationEcheance)return["Date à remplir","mute"];
@@ -137,6 +138,7 @@ V.accueil=()=>{
   <p class="small mute" style="margin-bottom:0">% calculé sur les cours où l'élève est attendu (1 ou 2 cours par semaine). Les plus bas en haut.</p></section>
  <section class="card hcard"><h3>Techniques · ${lbl}</h3>
   ${!vals("techniques").length?'<p class="small mute">Aucune technique enregistrée.</p>':!ts.used?`<p class="small mute">Pas encore de techniques notées dans les cours de la période (${ts.n} cours). Elles se remplissent quand Seb note les techniques d'un cours.</p>`:`<div class="f2"><div><h4>Les plus vues</h4>${tl(ts.plus,"ok")}</div><div><h4>Les moins vues</h4>${tl(ts.moins,"warn")}</div></div>`}</section>
+ ${vals("demandes").length?`<a href="#reglages" class="card hcard al" style="color:inherit;text-decoration:none"><b>${vals("demandes").length}</b> demande d'accès professeur à accepter</a>`:""}
  ${nd?`<a href="#rappels" class="card hcard al" style="color:inherit;text-decoration:none"><b>${nd}</b> rappel${nd>1?"s":""} cotisation / assurance à envoyer</a>`:""}
  </div>`};
 let fq="",fg="",fs="actifs";
@@ -295,7 +297,8 @@ V.reglages=()=>{const c=cfg();return `<h2>Réglages du club</h2><form id="cfgf" 
  <h3>Heures de cours et de stage requises avant le passage suivant</h3>
  <div class="f2">${[...Array(13).keys()].map(g=>`<label>${gname(g)} → suivant<input type="number" min="0" name="hg" data-g="${g}" value="${Number(c.heures[g])||0}"></label>`).join("")}</div>
  <div><button class="p">Enregistrer les réglages</button></div></form>
- <form id="profAdd" class="card mb" style="margin-top:16px"><h3>Ajouter un professeur</h3>
+ <div class="card mb" style="margin-top:16px"><h3>Demandes d'accès professeur</h3>${vals("demandes").length?vals("demandes").map(q=>`<div class="bar" style="margin:6px 0"><span><b>${esc(q.email||"?")}</b> <span class="small mute">${esc(q.cree?fds(q.cree.slice(0,10)):"")}</span></span><button class="p s" data-a="dOk" data-id="${esc(q.id)}">Donner l'accès prof</button><button class="s" data-a="dNo" data-id="${esc(q.id)}">Refuser</button></div>`).join(""):'<p class="small mute">Aucune demande. Pour Seb : il ouvre l\'appli, crée son compte avec « Entrée professeur », puis touche « Je suis professeur : demander l\'accès ». Sa demande apparaît ici.</p>'}</div>
+ <form id="profAdd" class="card mb" style="margin-top:16px"><h3>Ajouter un professeur avec son identifiant</h3>
  <p class="small">La personne crée son compte via « Entrée élève », sans code. L'appli lui affiche alors son identifiant : collez-le ici.</p>
  <label>Identifiant du compte<input id="p_uid" autocomplete="off"></label><div><button class="p">Donner l'accès professeur</button></div></form>`};
 
@@ -319,7 +322,7 @@ function fiche(id,tab="infos"){
   <label>Contact d'urgence (nom et téléphone)<input id="e_urg" value="${esc(e.urgence)}"></label>
   <div class="f2"><label>Date d'inscription<input id="e_ins" type="date" value="${esc(e.inscription)}"></label><label>Dernier passage de grade (se met à jour tout seul)<input id="e_dp" type="date" value="${esc(e.dernierPassage)}"></label>
   <label>Paiement de la cotisation<select id="e_pay"><option value="">Non précisé</option>${Object.entries(PAY).map(([k,[l]])=>`<option value="${k}" ${e.paiement===k?"selected":""}>${l}</option>`).join("")}</select></label><div><span class="small">Statut de la cotisation</span><br><span class="tag ${cotis(e)[1]}" style="margin-top:8px;display:inline-block">${cotis(e)[0]}</span><br><span class="small mute">Calculé selon la date de validité.</span></div><label>Cotisation valable jusqu'au<input id="e_cote" type="date" value="${esc(e.cotisationEcheance)}"></label>
-  <label>Assurance valable jusqu'au<input id="e_ass" type="date" value="${esc(e.assurance)}"></label><label>Heures déjà faites depuis le dernier grade (avant l'appli)<input id="e_hi" type="number" min="0" step="0.5" value="${Number(e.heuresInitiales)||0}"></label></div>
+  <label>Assurance valable jusqu'au<input id="e_ass" type="date" value="${esc(e.assurance)}"></label><label>Heures déjà faites depuis le dernier grade (avant l'appli)<input id="e_hi" type="number" min="0" step="0.5" value="${Number(e.heuresInitiales)||0}"></label><label>Heures de pratique au total, avant l'appli<input id="e_ht" type="number" min="0" step="0.5" value="${Number(e.heuresTotalesAvant)||0}"></label></div>
   <label>Infos médicales / blessures<textarea id="e_med">${esc(e.medical)}</textarea></label>
   ${id&&e.code?`<p class="note small">Code d'accès de l'élève : <b style="font-size:18px;letter-spacing:1px">${esc(e.code)}</b><br>L'élève installe l'application, crée son compte avec son e-mail et entre ce code.</p>`:""}
   <label>Formule de cours<select id="e_form">${formules().map(([v,l])=>`<option value="${v}" ${(e.formule||"2")===v?"selected":""}>${esc(l)}</option>`).join("")}</select></label>
@@ -357,7 +360,7 @@ function fiche(id,tab="infos"){
   foot=`<span class="sp"></span><button class="p" data-a="saveTech" data-id="${esc(id)}">Enregistrer</button>`}
  if(tab==="grade"){const h=(e.historiqueGrades||[]).slice().sort((a,b)=>a.date<b.date?1:-1),s=stat(e);
   body=`<p>Grade actuel : <b>${gname(e.grade||0)}</b>${e.dernierPassage?" depuis le "+esc(fd(e.dernierPassage)):""}</p>
-  <p class="small">${s.h} h sur ${s.cible} h requises. ${s.pct>=100?'<span class="ok">Heures atteintes.</span>':""}</p>
+  <p class="small">${s.h} h sur ${s.cible} h requises pour le grade suivant · <b>${s.tot} h de pratique au total</b>. ${s.pct>=100?'<span class="ok">Heures atteintes.</span>':""}</p>
   ${(()=>{const ns=vals("stages").filter(x=>x.date>=today()).sort((a,b)=>a.date<b.date?-1:1)[0];return ns?`<p class="small">Prochain passage possible : au stage du <b>${esc(fd(ns.date))}</b>${(ns.inscrits||[]).includes(id)?' <span class="ok">(inscrit)</span>':' <span class="mute">(pas encore inscrit)</span>'}. Le passage s'enregistre depuis le stage.</p>`:""})()}
   <p class="small mute">Le plus simple : après le stage, dans « Inscriptions &amp; détails », touchez les élèves qui ont passé leur grade. Le bouton ci-dessous sert pour un passage en dehors d'un stage (date d'aujourd'hui).</p>
   <label>Remarque<input id="g_rem" placeholder="Ex. examen avec Sifu"></label>
@@ -414,7 +417,7 @@ function stageM(id){const c=cfg(),s=id?S.stages[id]:{date:addDays(today(),30),he
  <h3>Inscrits <span class="small mute" id="icnt">${ins.size}</span></h3>
  <div class="chips">${actifs().map(e=>`<button type="button" class="chip ${ins.has(e.id)?"on":""}" data-a="itg" data-id="${esc(e.id)}">${esc(nom(e))}</button>`).join("")}</div>
  ${past?`<h3>Présents le jour du stage</h3><p class="small">Laissez allumés les élèves venus, éteignez les absents, puis <b>Enregistrer</b> : les heures du stage s'ajoutent alors à leur progression.</p><div class="chips">${actifs().map(e=>`<button type="button" class="chip ${prs.has(e.id)?"on":""}" data-a="ptg" data-id="${esc(e.id)}">${esc(nom(e))}</button>`).join("")}</div>`:""}
- ${past?`<h3>Ont passé leur grade à ce stage</h3><p class="small">Touchez les élèves qui ont réussi, puis <b>Enregistrer</b> : leur grade monte d'un cran, la date du passage devient celle du stage, leurs heures repartent à 0 et les frais (${Number(s.prixPassage??c.prixPassage)||0} €) sont notés dans leur fiche.</p><div class="chips">${actifs().filter(e=>ins.has(e.id)||(s.passages||[]).includes(e.id)).map(e=>{const done=(s.passages||[]).includes(e.id);return `<button type="button" class="chip ${done?"on":""}" ${done?"disabled":`data-a="gtg" data-id="${esc(e.id)}"`}>${esc(nom(e))} · ${done?"passé au "+gname(e.grade||0):"vers le "+gname((e.grade||0)+1)}</button>`}).join("")||'<span class="small mute">Aucun inscrit.</span>'}</div>`:""}
+ ${past?`<h3>Ont passé leur grade à ce stage</h3><p class="small">Touchez les élèves qui ont réussi, puis <b>Enregistrer</b> : leur grade monte d'un cran, la date du passage devient celle du stage, leurs heures en trop sont gardées pour le grade suivant (ex. 86 h + 5 h = 91 h : il repart à 1 h) et les frais (${Number(s.prixPassage??c.prixPassage)||0} €) sont notés dans leur fiche.</p><div class="chips">${actifs().filter(e=>ins.has(e.id)||(s.passages||[]).includes(e.id)).map(e=>{const done=(s.passages||[]).includes(e.id);return `<button type="button" class="chip ${done?"on":""}" ${done?"disabled":`data-a="gtg" data-id="${esc(e.id)}"`}>${esc(nom(e))} · ${done?"passé au "+gname(e.grade||0):"vers le "+gname((e.grade||0)+1)}</button>`}).join("")||'<span class="small mute">Aucun inscrit.</span>'}</div>`:""}
  </div><div class="mf">${id?`<button type="button" data-a="delStage" data-id="${esc(id)}">Supprimer</button>`:""}<span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="p" data-a="saveStage" data-id="${esc(id||"")}">Enregistrer</button></div></form>`,{t:"stage",id,gp:[],ins:[...ins],prs:s.presents?[...prs]:null})}
 
 async function confirmM(msg){return new Promise(r=>{const prev=dlg.innerHTML,pm=modal;
@@ -441,13 +444,13 @@ const A={
   closeM();toast(`${n} fiche${n>1?"s":""} créée${n>1?"s":""}`+(skip.length?` · déjà là : ${skip.join(", ")}`:""))},ftab:d=>fiche(modal.id,d.t),
  async saveEleve(d){const miss=[["e_prenom","prénom"],["e_nom","nom"],["e_tel","téléphone"],["e_adr","adresse"],["e_email","e-mail"]].filter(([i])=>!fv(i)).map(x=>x[1]);
   if(miss.length){toast("À compléter : "+miss.join(", "));dlg.querySelector("#"+["e_prenom","e_nom","e_tel","e_adr","e_email"].find(i=>!fv(i)))?.focus();return}
-  const o={...(d.id?S.eleves[d.id]:{}),prenom:fv("e_prenom"),nom:fv("e_nom"),tel:fv("e_tel"),email:fv("e_email"),naissance:fv("e_naiss"),grade:Number(fv("e_grade")),adresse:fv("e_adr"),urgence:fv("e_urg"),inscription:fv("e_ins"),dernierPassage:fv("e_dp"),cotisationEcheance:fv("e_cote"),assurance:fv("e_ass"),heuresInitiales:Number(fv("e_hi"))||0,medical:fv("e_med"),formule:fv("e_form")||"2",paiement:fv("e_pay"),niveauPratique:Number(fv("e_np"))||0,debloque:[...dlg.querySelectorAll("[data-deb]:checked")].map(x=>x.value),actif:$("e_act").checked};
+  const o={...(d.id?S.eleves[d.id]:{}),prenom:fv("e_prenom"),nom:fv("e_nom"),tel:fv("e_tel"),email:fv("e_email"),naissance:fv("e_naiss"),grade:Number(fv("e_grade")),adresse:fv("e_adr"),urgence:fv("e_urg"),inscription:fv("e_ins"),dernierPassage:fv("e_dp"),cotisationEcheance:fv("e_cote"),assurance:fv("e_ass"),heuresInitiales:Number(fv("e_hi"))||0,heuresTotalesAvant:Number(fv("e_ht"))||0,medical:fv("e_med"),formule:fv("e_form")||"2",paiement:fv("e_pay"),niveauPratique:Number(fv("e_np"))||0,debloque:[...dlg.querySelectorAll("[data-deb]:checked")].map(x=>x.value),actif:$("e_act").checked};
   if(d.id)o.id=d.id;const id=await save("eleves",o);toast("Fiche enregistrée");d.id?closeM():fiche(id)},
  async saveSuivi(d){await save("eleves",{...S.eleves[d.id],souhait:fv("e_souhait"),notes:fv("e_notes"),objectif:fv("e_obj"),pretPassage:$("e_pret").checked});toast("Suivi enregistré")},
  tgl:(d,b)=>{const s=new Set(modal.acq);s.has(d.id)?s.delete(d.id):s.add(d.id);modal.acq=[...s];b.classList.toggle("on")},
  async saveTech(d){await save("eleves",{...S.eleves[d.id],techniquesAcquises:modal.acq});toast("Techniques enregistrées")},
- async passGrade(d){const e=S.eleves[d.id],g=(e.grade||0)+1,dt=today();
-  await save("eleves",{...e,grade:g,dernierPassage:dt,heuresInitiales:0,pretPassage:false,historiqueGrades:[...(e.historiqueGrades||[]),{grade:g,date:dt,rem:fv("g_rem"),frais:Number(cfg().prixPassage)||15,paye:$("g_paye").checked}]});toast("Bravo ! Passage au "+gname(g));setTimeout(()=>fiche(d.id,"grade"),300)},
+ async passGrade(d){const e=S.eleves[d.id],g=(e.grade||0)+1,dt=today(),t=stat(e),rest=Math.max(0,Math.round((t.h-t.cible)*10)/10);
+  await save("eleves",{...e,grade:g,dernierPassage:dt,heuresInitiales:rest,pretPassage:false,historiqueGrades:[...(e.historiqueGrades||[]),{grade:g,date:dt,rem:fv("g_rem"),frais:Number(cfg().prixPassage)||15,paye:$("g_paye").checked}]});toast("Bravo ! Passage au "+gname(g));setTimeout(()=>fiche(d.id,"grade"),300)},
  async delEleve(d){if(await confirmM("Supprimer définitivement cette fiche élève ?")){await del("eleves",d.id);closeM();toast("Fiche supprimée")}},
  async csvEleves(){await exp("eleves.csv",[["Prénom","Nom","Grade","Téléphone","E-mail","Adresse","Naissance","Urgence","Inscription","Dernier passage","Cotisation","Assurance","Heures vers grade","Assiduité 90j","Actif"],...vals("eleves").map(e=>{const s=stat(e);return[e.prenom,e.nom,gname(e.grade||0),e.tel,e.email,e.adresse,e.naissance,e.urgence,e.inscription,e.dernierPassage,cotis(e)[0],e.assurance,s.h,s.ass??"",e.actif===false?"non":"oui"]})])},
  async csvPres(){const el=vals("eleves").sort((a,b)=>nom(a).localeCompare(nom(b)));const cf=coursFaits();await exp("presences.csv",[["Date","Séance",...el.map(nom)],...cf.map(c=>[c.date,c.titre||"Cours",...el.map(e=>c.presences?.[e.id]||"")])])},
@@ -496,11 +499,15 @@ const A={
  newStage:()=>stageM(null),editStage:d=>stageM(d.id),
  ptg:(d,b)=>{const s=new Set(modal.prs||modal.ins);s.has(d.id)?s.delete(d.id):s.add(d.id);modal.prs=[...s];b.classList.toggle("on")},
  async gpaye(d){const e=S.eleves[d.id];await save("eleves",{...e,historiqueGrades:(e.historiqueGrades||[]).map(x=>String(x.grade)===d.g?{...x,paye:true}:x)});toast("Frais de passage payés");setTimeout(()=>fiche(d.id,"grade"),300)},
+ dOk:d=>{const q=S.demandes[d.id];api.set("users",d.id,{role:"prof",email:q?.email||""});api.del("demandes",d.id);toast("Accès professeur donné")},
+ dNo:d=>{api.del("demandes",d.id);toast("Demande refusée")},
  gtg:(d,b)=>{const s=new Set(modal.gp);s.has(d.id)?s.delete(d.id):s.add(d.id);modal.gp=[...s];b.classList.toggle("on")},
  itg:(d,b)=>{const s=new Set(modal.ins);s.has(d.id)?s.delete(d.id):s.add(d.id);modal.ins=[...s];b.classList.toggle("on");$("icnt").textContent=s.size},
  async saveStage(d){if(!fv("s_tit")){toast("Indiquez un titre");return}const u=fv("s_doc");await save("stages",{...(d.id?S.stages[d.id]:{}),...(d.id?{id:d.id}:{}),titre:fv("s_tit"),date:fv("s_date"),heure:fv("s_h"),prix:fv("s_px"),prixPassage:fv("s_pg"),lieu:fv("s_lieu"),doc:/^https:\/\//.test(u)?u:"",rappels:$("s_rap").checked,heures:Number(fv("s_hr"))||0,inscrits:modal.ins,...(modal.prs||S.stages[d.id]?.date<=today()?{presents:[...new Set([...(modal.prs||modal.ins),...(modal.gp||[])])]}:{}),passages:[...new Set([...(S.stages[d.id]?.passages||[]),...(modal.gp||[])])]});
   const st=S.stages[d.id],dt=fv("s_date")||today(),fr=Number(fv("s_pg"))||0,gp=(modal.gp||[]).filter(id=>!(st?.passages||[]).includes(id)&&S.eleves[id]);
-  for(const id of gp){const e=S.eleves[id],g=(e.grade||0)+1;await save("eleves",{...e,id,grade:g,dernierPassage:dt,heuresInitiales:0,pretPassage:false,historiqueGrades:[...(e.historiqueGrades||[]),{grade:g,date:dt,rem:"Stage : "+fv("s_tit"),frais:fr,paye:false}]})}
+  const sh=Number(fv("s_hr"))||Number(cfg().heuresStage)||5;
+  for(const id of gp){const e=S.eleves[id],g=(e.grade||0)+1,t=stat(e),since=e.dernierPassage||e.inscription||"0000",counted=(st?.presents||[]).includes(id)&&dt>since&&dt<=today(),rest=Math.max(0,Math.round((t.h+(counted?0:sh)-t.cible)*10)/10);
+   await save("eleves",{...e,id,grade:g,dernierPassage:dt,heuresInitiales:rest,pretPassage:false,historiqueGrades:[...(e.historiqueGrades||[]),{grade:g,date:dt,rem:"Stage : "+fv("s_tit"),frais:fr,paye:false}]})}
   closeM();toast(gp.length?`Stage enregistré · ${gp.length} passage${gp.length>1?"s":""} de grade 🎉`:"Stage enregistré")},
  async delStage(d){if(await confirmM("Supprimer ce stage ?")){await del("stages",d.id);closeM()}},
  async addMsg(d){const t=fv("m_txt");if(!t){toast("Écrivez le message");return}
