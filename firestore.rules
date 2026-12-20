@@ -40,6 +40,13 @@ service cloud.firestore {
       allow list, delete: if isProf();
     }
 
+    // Passeport : le parcours d'un élève (heures, stages, grades), sans coordonnées ni infos médicales.
+    // Lisible par quiconque a le lien du QR code (identifiant secret de 22 caractères), mais impossible de lister les passeports.
+    match /passeports/{token} {
+      allow get: if true;
+      allow list, write: if isProf();
+    }
+
     match /invitations/{code} {
       allow get: if signedIn();
       allow list, write: if isProf();

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Wing Tsun · Pass</title>
+<meta name="theme-color" content="#9e1219">
+<link rel="icon" href="/icons/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+<style>
+.pp{max-width:640px;margin:0 auto;padding:18px 16px 40px;display:grid;gap:14px}
+.pp .ph{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.pp .lang button{min-height:36px;padding:0 12px;border-radius:99px}
+.pp .lang button.on{background:var(--red);color:#fff;border-color:var(--red)}
+.pp .big{font-size:34px;font-weight:700;font-family:"Barlow Condensed",Barlow,sans-serif}
+.pp table{width:100%;border-collapse:collapse}.pp td{padding:6px 0;border-bottom:1px solid var(--line)}.pp td:last-child{text-align:end}
+.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.kp div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}.kp b{display:block;font-size:24px}
+</style>
+</head>
+<body>
+<main class="pp" id="pp"><p class="empty">…</p></main>
+<script type="module">
+// Page publique du passeport d'un élève, ouverte par le QR code collé dans le passeport papier.
+// Elle n'affiche que le parcours (heures, stages, grades) : jamais de coordonnées, d'infos médicales ou de cotisation.
+import "/firebase-config.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js";
+
+const T = {
+  de: { titre: "Trainingspass", club: "Schule", insc: "Mitglied seit", grade: "Aktueller Grad", seit: "seit", total: "Trainingsstunden gesamt", cours: "Unterricht", stages: "Lehrgänge", avant: "davon vor der App erfasst", prog: "Stunden seit dem letzten Grad", ass: "Anwesenheit (3 Monate)", lst: "Besuchte Lehrgänge", lgr: "Prüfungen", none: "Noch keine.", h: "Std.", err: "Dieser Pass wurde nicht gefunden. Bitte den Lehrer fragen.", maj: "Stand", beg: "Anfänger", g: (n) => `${n}. Schülergrad` },
+  fr: { titre: "Passeport", club: "École", insc: "Inscrit depuis le", grade: "Grade actuel", seit: "depuis le", total: "Heures de pratique au total", cours: "Cours", stages: "Stages", avant: "dont heures d'avant l'appli", prog: "Heures depuis le dernier grade", ass: "Présence (3 mois)", lst: "Stages suivis", lgr: "Passages de grade", none: "Aucun pour l'instant.", h: "h", err: "Passeport introuvable. Demandez à votre professeur.", maj: "Mis à jour le", beg: "Débutant", g: (n) => `${n}${n == 1 ? "er" : "e"} grade élève` },
+};
+let lang = (navigator.language || "").toLowerCase().startsWith("fr") ? "fr" : "de";
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fd = (s) => { if (!s) return "—"; const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(lang === "de" ? "de-DE" : "fr-BE", { day: "numeric", month: "long", year: "numeric" }); };
+const gn = (g) => (!g ? T[lang].beg : T[lang].g(g));
+let P = null;
+
+function render() {
+  const t = T[lang], $ = document.getElementById("pp");
+  document.documentElement.lang = lang;
+  const sw = `<div class="lang"><button type="button" data-l="de" class="${lang === "de" ? "on" : ""}">Deutsch</button> <button type="button" data-l="fr" class="${lang === "fr" ? "on" : ""}">Français</button></div>`;
+  if (!P) { $.innerHTML = `<div class="ph"><h2>${t.titre}</h2>${sw}</div><p class="empty">${t.err}</p>`; return; }
+  const h = P.heures || {}, pct = Math.min(100, ((h.depuisGrade || 0) / (h.cible || 90)) * 100), col = pct >= 100 ? "g" : pct >= 75 ? "o" : "r";
+  $.innerHTML = `<div class="ph"><div><h2>${t.titre}</h2><span class="small mute">${esc(P.club || "")}</span></div>${sw}</div>
+  <div class="card"><p class="big" style="margin:0">${esc(P.prenom)} ${esc(P.nom)}</p>
+    <p style="margin:4px 0 0">${t.grade} : <b>${gn(P.grade)}</b>${P.dernierPassage ? ` <span class="small mute">(${t.seit} ${fd(P.dernierPassage)})</span>` : ""}</p>
+    <p class="small mute" style="margin:2px 0 0">${t.insc} ${fd(P.inscription)}</p></div>
+  <div class="card"><h3>${t.total} : ${h.total ?? 0} ${t.h}</h3>
+    <div class="kp" style="margin-top:10px"><div><b>${h.cours ?? 0}</b>${t.cours}</div><div><b>${h.stages ?? 0}</b>${t.stages}</div><div><b>${P.assiduite == null ? "—" : P.assiduite + "%"}</b>${t.ass}</div></div>
+    ${h.avant ? `<p class="small mute">${t.avant} : ${h.avant} ${t.h}</p>` : ""}
+    <p style="margin:12px 0 4px">${t.prog} : <b>${h.depuisGrade ?? 0} / ${h.cible ?? 90} ${t.h}</b></p>
+    <div class="jauge ${col}"><i style="width:${pct}%"></i></div></div>
+  <div class="card"><h3>${t.lst}</h3>${(P.stages || []).length ? `<table>${P.stages.slice().reverse().map((s) => `<tr><td>${fd(s.date)}<br><span class="small mute">${esc(s.titre)}</span></td><td>${s.heures} ${t.h}</td></tr>`).join("")}</table>` : `<p class="small mute">${t.none}</p>`}</div>
+  <div class="card"><h3>${t.lgr}</h3>${(P.grades || []).length ? `<table>${P.grades.slice().reverse().map((g) => `<tr><td>${fd(g.date)}</td><td><b>${gn(g.grade)}</b></td></tr>`).join("")}</table>` : `<p class="small mute">${t.none}</p>`}</div>
+  <p class="small mute" style="text-align:center">${t.maj} ${fd(P.maj)}</p>`;
+}
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-l]"); if (b) { lang = b.dataset.l; render(); } });
+
+const id = location.hash.slice(1);
+try {
+  if (/^[A-Za-z0-9]{16,40}$/.test(id)) {
+    const db = getFirestore(initializeApp(self.FIREBASE_CONFIG));
+    const d = await getDoc(doc(db, "passeports", id));
+    P = d.exists() ? d.data() : null;
+  }
+} catch (e) { P = null; }
+render();
+</script>
+</body>
+</html>

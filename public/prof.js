@@ -2,7 +2,7 @@
 export function startProf(api){
 
 const CATS=["Formes","Chi Sao","Mouvements de bras","Déplacements","Défenses","Sparring","Jambes et armes"];
-const COLS=["eleves","notes","techniques","materiel","cours","stages","config","messages","demandes","inscriptions"];let NOTES={};
+const COLS=["eleves","notes","techniques","materiel","cours","stages","config","messages","demandes","inscriptions","passeports"];let NOTES={};
 const DEF_CFG={nom:"Wing Tsun Loverval",adresse:"",horaire:"Lundi et jeudi, 20h00 – 22h00",jours:[1,4],duree:120,heures:{0:90,1:90,2:90,3:90,4:90,5:90,6:90,7:90,8:90,9:90,10:90,11:90,12:90},prixStage:45,prixPassage:15,heuresStage:5};
 const S={};COLS.forEach(c=>S[c]={});
 let loaded=new Set(),view="accueil";
@@ -47,7 +47,18 @@ function boot(){
 let lastSync={};
 function syncSuivi(){if(loaded.size<COLS.length)return;
  vals("eleves").forEach(e=>{const s=stat(e);const su={total:s.tot,heures:s.h,heuresStage:s.hs,cible:s.cible,pct:s.pct,assiduite:s.ass,derniere:s.last||"",historique:s.hist.slice(0,6).map(h=>({date:h.date,s:h.s,t:(S.cours[h.id]?.programmes?.[e.id]?.t||[]).map(id=>S.techniques[id]?.nom).filter(Boolean)})),themes:Object.fromEntries(Object.entries(s.th).map(([k,v])=>[k,Math.round(v/6)/10]))};
-  const j=JSON.stringify(su);if(j!==JSON.stringify(e.suivi||null)&&lastSync[e.id]!==j){lastSync[e.id]=j;api.update("eleves",e.id,{suivi:su})}})}
+  const j=JSON.stringify(su);if(j!==JSON.stringify(e.suivi||null)&&lastSync[e.id]!==j){lastSync[e.id]=j;api.update("eleves",e.id,{suivi:su})}
+  // Passeport : page publique du parcours (sans coordonnées ni infos médicales), ouverte par le QR code.
+  if(!e.passeport){if(!lastSync["p_"+e.id]){lastSync["p_"+e.id]="1";api.update("eleves",e.id,{passeport:ptoken()})}return}
+  const pd=passData(e,s),pj=JSON.stringify(pd),old=S.passeports[e.passeport];
+  if(lastSync["pp_"+e.id]!==pj&&(!old||JSON.stringify({...old,id:undefined,maj:undefined})!==JSON.stringify({...pd,maj:undefined}))){lastSync["pp_"+e.id]=pj;api.set("passeports",e.passeport,pd)}})}
+const ptoken=()=>{const c="abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";return [...crypto.getRandomValues(new Uint32Array(22))].map(x=>c[x%c.length]).join("")};
+function passData(e,s){const cf=coursFaits(),c=cfg();let coursH=0;cf.forEach(x=>{if(x.presences?.[e.id]==="P")coursH+=(Number(x.duree)||120)/60});
+ const st=vals("stages").filter(x=>x.date<=today()&&(x.presents||[]).includes(e.id)).sort((a,b)=>a.date<b.date?-1:1).map(x=>({date:x.date,titre:x.titre||"",heures:Number(x.heures)||Number(c.heuresStage)||5}));
+ const r=x=>Math.round(x*10)/10;
+ return{prenom:e.prenom||"",nom:e.nom||"",club:c.nom,inscription:e.inscription||"",grade:Number(e.grade)||0,dernierPassage:e.dernierPassage||"",
+  heures:{total:s.tot,cours:r(coursH),stages:r(st.reduce((a,x)=>a+x.heures,0)),avant:Number(e.heuresTotalesAvant)||0,depuisGrade:s.h,cible:s.cible},
+  assiduite:s.ass,stages:st,grades:(e.historiqueGrades||[]).map(x=>({date:x.date,grade:Number(x.grade)||0})).sort((a,b)=>a.date<b.date?-1:1),maj:today()}}
 /* ---------- Calculs ---------- */
 const coursFaits=()=>vals("cours").filter(c=>c.statut==="fait").sort((a,b)=>a.date<b.date?-1:1);
 function stat(e,days=90){
@@ -380,6 +391,7 @@ function fiche(id,tab="infos"){
   <label>Remarque<input id="g_rem" placeholder="Ex. examen avec Sifu"></label>
   <label><input id="g_paye" type="checkbox" style="width:auto"> Frais de passage payés (${Number(cfg().prixPassage)||15} €)</label>
   <div><button class="p" data-a="passGrade" data-id="${esc(id)}">Valider le passage au ${gname((e.grade||0)+1)}</button></div>
+  <div class="bar" style="margin:12px 0"><button type="button" data-a="passM" data-id="${esc(id)}">🛂 Passeport : QR code à imprimer</button></div>
   <h3>Historique</h3>${h.length?`<ul class="list">${h.map(x=>`<li>${esc(fd(x.date))} : ${gname(x.grade)}${x.rem?" · "+esc(x.rem):""}${x.frais?` · ${Number(x.frais)} € <span class="${x.paye?"ok":"warn"}">${x.paye?"payé":"à payer"}</span>${x.paye?"":` <button type="button" class="s" data-a="gpaye" data-id="${esc(id)}" data-g="${x.grade}">Marquer payé</button>`}`:""}</li>`).join("")}</ul>`:'<p class="mute small">Aucun passage enregistré dans l\'application.</p>'}`}
  openM(`<form method="dialog">${head(id?`<span class="who"><span class="av">${esc(ini(e))}</span>${esc(nom(e))} · <span class="small mute">${gname(e.grade||0)}</span></span>`:"Nouvel élève")}${tabs}<div class="mb">${body}</div>${foot?`<div class="mf">${foot}</div>`:""}</form>`,{t:"fiche",id,tab,acq:[...(e.techniquesAcquises||[])]})}
 
@@ -534,6 +546,16 @@ const A={
  gtog:d=>{modal.sel=modal.sel.includes(d.id)?modal.sel.filter(x=>x!==d.id):[...modal.sel,d.id];grpRefresh()},
  grpSend(){const t=fv("g_txt");if(!modal.sel.length){toast("Choisissez au moins un élève");return}if(!t){toast("Écrivez le message");return}
   const c=new Date().toISOString(),ty=fv("g_type");modal.sel.forEach(id=>api.add("messages",{eleveId:id,de:"prof",type:ty,date:today(),texte:t,lu:false,cree:c}));toast(`Message envoyé à ${modal.sel.length} élève${modal.sel.length>1?"s":""}`);closeM()},
+ async passM(d){const e=S.eleves[d.id];if(!e?.passeport){toast("Le passeport se prépare, réessayez dans un instant");return}
+  const url=location.origin+"/passeport.html#"+e.passeport;let svg="";try{const {default:qrcode}=await import("./vendor/qrcode.mjs");const q=qrcode(0,"M");q.addData(url);q.make();svg=q.createSvgTag({cellSize:6,margin:2,scalable:true})}catch{svg='<p class="small">QR indisponible hors ligne.</p>'}
+  openM(`<form method="dialog">${head("Passeport de "+esc(nom(e)))}<div class="mb" id="passPrint"><div style="max-width:260px;margin:auto">${svg}</div>
+  <p class="small" style="text-align:center"><b>${esc(nom(e))}</b> · ${esc(cfg().nom)}</p>
+  <p class="small mute">Collez ce QR dans le passeport papier. Toute personne qui le scanne voit le parcours (heures, stages, grades), en allemand ou en français, jamais les coordonnées ni les infos médicales. Le QR reste valable et la page est toujours à jour.</p>
+  <p class="small"><a href="${esc(url)}" target="_blank" rel="noopener">Ouvrir la page du passeport</a></p></div>
+  <div class="mf"><button type="button" data-a="passNew" data-id="${esc(d.id)}">Nouveau QR (l'ancien ne marche plus)</button><span class="sp"></span><button type="button" data-a="close">Fermer</button><button type="button" class="p" data-a="passPrint">Imprimer</button></div></form>`,{t:"pass",id:d.id})},
+ passPrint:()=>{document.body.classList.add("printing");window.print();setTimeout(()=>document.body.classList.remove("printing"),500)},
+ async passNew(d){if(!await confirmM("Créer un nouveau QR ? L'ancien passeport imprimé ne fonctionnera plus."))return;const e=S.eleves[d.id],old=e.passeport,t=ptoken();
+  await api.update("eleves",d.id,{passeport:t});if(old)api.del("passeports",old);lastSync["pp_"+d.id]="";toast("Nouveau QR créé");setTimeout(()=>A.passM(d),800)},
  mVu:d=>{api.update("messages",d.id,{lu:true})},
  gtg:(d,b)=>{const s=new Set(modal.gp);s.has(d.id)?s.delete(d.id):s.add(d.id);modal.gp=[...s];b.classList.toggle("on")},
  itg:(d,b)=>{const s=new Set(modal.ins);s.has(d.id)?s.delete(d.id):s.add(d.id);modal.ins=[...s];b.classList.toggle("on");$("icnt").textContent=s.size},
