@@ -153,9 +153,10 @@ V.eleves=()=>{
   <button class="p" data-a="newEleve">+ Nouvel élève</button><button data-a="bulkM">+ Plusieurs élèves</button><button data-a="csvEleves">Export CSV</button></div>
   ${inscrBox()}<div id="elist">${eleveTable()}</div>`};
 function inscrBox(){const l=vals("inscriptions").sort((a,b)=>(a.cree||"")<(b.cree||"")?-1:1);if(!l.length)return "";
- return `<div class="card mb" style="border:2px solid var(--warn);margin-bottom:16px"><h3>Nouvelles inscriptions à activer</h3><p class="small mute">L'élève a rempli sa fiche lui-même. Une fois activée, ses heures commencent à compter à partir d'aujourd'hui.</p>
+ return `<div class="card mb" style="border:2px solid var(--warn);margin-bottom:16px"><h3>Nouvelles inscriptions à activer</h3><p class="small mute">L'élève a rempli sa fiche lui-même. Choisissez la date d'inscription et cochez si la cotisation est payée : à l'activation, ses heures commencent à compter à partir de cette date.</p>
  ${l.map(q=>`<div style="border-top:1px solid var(--line);padding:10px 0"><b>${esc((q.prenom||"")+" "+(q.nom||""))}</b> <span class="small mute">· envoyée le ${esc(fds((q.cree||"").slice(0,10)))}</span><br>
   <span class="small">${esc(q.tel||"")} · ${esc(q.email||"")}<br>${esc(q.adresse||"")}<br>${esc(fLabel(q))} · paiement ${esc(payL(q).toLowerCase())}${q.medical?`<br>Médical : ${esc(q.medical)}`:""}</span>
+  <div class="f2" style="margin-top:8px"><label>Date d'inscription<input type="date" id="ia_${esc(q.id)}" value="${today()}"></label><label style="align-self:end"><input type="checkbox" id="ip_${esc(q.id)}" checked style="width:auto"> Cotisation payée (${esc(payL(q).toLowerCase())})</label></div>
   <div class="bar" style="margin:8px 0 0"><button class="p s" data-a="iOk" data-id="${esc(q.id)}">Activer la fiche</button><button class="s" data-a="iNo" data-id="${esc(q.id)}">Refuser</button></div></div>`).join("")}</div>`}
 function eleveTable(){
  const el=vals("eleves").filter(e=>(fs==="tous"||(fs==="actifs")===(e.actif!==false))&&(!fg||String(e.grade||0)===fg)&&(!fq||nom(e).toLowerCase().includes(fq.toLowerCase()))).sort((a,b)=>nom(a).localeCompare(nom(b)));
@@ -506,7 +507,8 @@ const A={
  newStage:()=>stageM(null),editStage:d=>stageM(d.id),
  ptg:(d,b)=>{const s=new Set(modal.prs||modal.ins);s.has(d.id)?s.delete(d.id):s.add(d.id);modal.prs=[...s];b.classList.toggle("on")},
  async gpaye(d){const e=S.eleves[d.id];await save("eleves",{...e,historiqueGrades:(e.historiqueGrades||[]).map(x=>String(x.grade)===d.g?{...x,paye:true}:x)});toast("Frais de passage payés");setTimeout(()=>fiche(d.id,"grade"),300)},
- async iOk(d){const q=S.inscriptions[d.id];if(!q)return;const c=code(),o={prenom:q.prenom||"",nom:q.nom||"",tel:q.tel||"",email:q.email||"",adresse:q.adresse||"",naissance:q.naissance||"",urgence:q.urgence||"",medical:q.medical||"",formule:q.formule||"2",paiement:q.paiement||"",grade:0,inscription:today(),actif:true,heuresInitiales:0,code:c};
+ async iOk(d){const q=S.inscriptions[d.id];if(!q)return;const c=code(),o={prenom:q.prenom||"",nom:q.nom||"",tel:q.tel||"",email:q.email||"",adresse:q.adresse||"",naissance:q.naissance||"",urgence:q.urgence||"",medical:q.medical||"",formule:q.formule||"2",paiement:q.paiement||"",grade:0,inscription:document.getElementById("ia_"+d.id)?.value||today(),actif:true,heuresInitiales:0,code:c};
+  const m=PAY[o.paiement];if(document.getElementById("ip_"+d.id)?.checked&&m){o.cotisationEcheance=addMonths(o.inscription,m[1]);o.paiements=[{le:today(),jusqu:o.cotisationEcheance}]}
   const id=await save("eleves",o);api.set("invitations",c,{eleveId:id});api.set("users",d.id,{role:"eleve",eleveId:id,code:c,email:q.email||"",fcmTokens:[]});api.del("inscriptions",d.id);toast(`${o.prenom} est activé : son espace élève s'ouvre`)},
  iNo:d=>{api.del("inscriptions",d.id);toast("Inscription refusée")},
  dOk:d=>{const q=S.demandes[d.id];api.set("users",d.id,{role:"prof",email:q?.email||""});api.del("demandes",d.id);toast("Accès professeur donné")},
