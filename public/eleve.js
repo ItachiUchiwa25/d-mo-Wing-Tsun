@@ -24,15 +24,18 @@ export function startEleve(api, eleveId, uid) {
   const V = {};
   // Projection : heures actuelles + heures du stage (comptées si Seb valide la présence au stage)
   const proj = (st) => { const s = me.suivi || {}, h = Number(s.heures) || 0, c = Number(s.cible) || 90, add = Number(st.heures) || Number(cfg.heuresStage) || 5, t = Math.round((h + add) * 10) / 10; return { h, c, add, t, ok: t >= c }; };
+  // Jauge des heures : rouge avant 3/4, orange à partir de 3/4, verte quand les heures du grade sont atteintes. add = heures d'un stage (partie hachurée).
+  const gauge = (h, c, add = 0) => { const pc = (x) => Math.max(0, Math.min(100, (x / c) * 100)), tot = h + add, col = tot >= c ? "g" : tot >= c * 0.75 ? "o" : "r";
+    return `<div class="jauge ${col}" role="img" aria-label="${h} h sur ${c} h${add ? `, ${tot} h avec le stage` : ""}"><i style="width:${pc(h)}%"></i>${add ? `<s style="left:${pc(h)}%;width:${pc(tot) - pc(h)}%"></s>` : ""}</div>${add ? `<p class="jl"><b>${Math.round(tot * 10) / 10} h</b> sur ${c} h${add ? ` · dont <b>+${add} h</b> avec ce stage (partie rayée)` : ""}</p>` : ""}`; };
   const projTxt = (st) => { const p = proj(st); return p.h >= p.c ? `<div class="verdict ok"><b>✅ Tu as déjà tes ${p.c} h</b><br>Tu peux passer ton grade, parle-en à Seb.</div>` : p.ok ? `<div class="verdict ok"><b>✅ Avec ce stage, tu peux passer ton grade</b><br>${p.h} h déjà faites + ${p.add} h de stage = ${p.t} h sur ${p.c} h.</div>` : `<div class="verdict no"><b>❌ Pas encore assez pour passer ton grade</b><br>${p.h} h déjà faites + ${p.add} h de stage = ${p.t} h sur ${p.c} h. Il te manquera encore ${Math.round((p.c - p.t) * 10) / 10} h.</div>`; };
   V.accueil = () => {
     const s = me.suivi || {}, th = Object.entries(s.themes || {}).sort((a, b) => b[1] - a[1]), tm = Math.max(1, ...th.map((x) => x[1]));
     const last = Object.values(msgs).filter((m) => m.de !== "eleve").sort((a, b) => ((a.cree || a.date) < (b.cree || b.date) ? 1 : -1))[0];
     return `<div class="bar"><h2>Bonjour ${esc(me.prenom || "")}</h2></div>
     <div class="card"><p style="margin:0 0 6px"><b>${gname(me.grade || 0)}</b> · vers le ${gname((me.grade || 0) + 1)}</p>
-      <div class="pr"><i style="width:${Number(s.pct) || 0}%"></i></div>
+      ${gauge(Number(s.heures) || 0, Number(s.cible) || 90)}
       <p class="small">${Number(s.heures) || 0} h sur ${Number(s.cible) || 90} h${s.heuresStage ? ` (dont ${Number(s.heuresStage)} h de stage)` : ""}. Encore ${Math.max(0, Math.round(((Number(s.cible) || 90) - (Number(s.heures) || 0)) * 10) / 10)} h.</p>
-      ${Object.values(stages).filter((x) => x.date >= today() && (x.inscrits || []).includes(eleveId)).sort((a, b) => (a.date < b.date ? -1 : 1)).slice(0, 1).map((x) => `<p class="small" style="margin:10px 0 4px">Inscrit au stage du ${esc(fds(x.date))} :</p>${projTxt(x)}`).join("")}</div>
+      ${Object.values(stages).filter((x) => x.date >= today()).sort((a, b) => (a.date < b.date ? -1 : 1)).slice(0, 1).map((x) => { const p = proj(x), ins = (x.inscrits || []).includes(eleveId); if (p.h >= p.c) return ""; return `<p class="small" style="margin:12px 0 0">${ins ? "Inscrit au" : "Prochain"} stage, ${esc(fds(x.date))} (${esc(x.titre || "")}) :</p>${gauge(p.h, p.c, p.add)}${projTxt(x)}${ins ? "" : '<a href="#stages" class="small">Voir le stage et m\'inscrire</a>'}`; }).join("")}</div>
     <div class="kpis" style="margin-top:14px"><div class="card kpi"><b>${s.assiduite == null ? "—" : Number(s.assiduite) + "%"}</b><span>présence sur 3 mois</span></div><div class="card kpi"><b>${esc(s.derniere ? fds(s.derniere) : "—")}</b><span>dernier cours</span></div></div>
     ${me.objectif ? `<p class="note"><b>Mon prochain objectif :</b> ${esc(me.objectif)}</p>` : ""}
     ${last ? `<div class="card msgc ${last.lu ? "lu" : ""}" style="margin:14px 0"><p class="small mute" style="margin:0">${esc(fds(last.date))} · ${esc(last.type || "Message")} de Seb</p><p style="white-space:pre-wrap">${esc(last.texte)}</p><a href="#messages">Voir tous les messages</a></div>` : ""}
@@ -52,7 +55,7 @@ export function startEleve(api, eleveId, uid) {
       const ins = (s.inscrits || []).includes(eleveId), ad = s.lieu || cfg.adresse || "";
       return `<div class="card"><h3>${esc(s.titre)}</h3><p>${esc(fd(s.date))} · ${esc(s.heure || "")}<br><span class="small mute">${[ad, s.prix ? "stage " + s.prix + " €" : "", s.prixPassage ? "passage de grade " + s.prixPassage + " €" : ""].filter(Boolean).map(esc).join(" · ")}</span></p>
       <p class="small">${(s.inscrits || []).length} inscrit${(s.inscrits || []).length > 1 ? "s" : ""} · compte ${Number(s.heures) || 5} h pour ton grade</p>
-      ${projTxt(s)}
+      ${(() => { const p = proj(s); return gauge(p.h, p.c, p.h >= p.c ? 0 : p.add); })()}${projTxt(s)}
       <div class="bar" style="margin:0"><button class="${ins ? "" : "p"}" data-st="${esc(s.id)}">${ins ? "Me désinscrire" : "M'inscrire"}</button>
       ${ad ? `<a href="https://waze.com/ul?q=${encodeURIComponent(ad)}&navigate=yes" target="_blank" rel="noopener">Itinéraire Waze</a>` : ""}
       ${s.doc && /^https:\/\//.test(s.doc) ? `<a href="${esc(s.doc)}" target="_blank" rel="noopener">Affiche</a>` : ""}</div>${ins ? '<p class="ok small">Tu es inscrit. Les heures comptent dès que Seb valide ta présence le jour du stage.</p>' : ""}</div>`;

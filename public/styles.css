@@ -118,3 +118,10 @@ dialog::backdrop{background:#0009}
 .hpct .pr i{background:var(--ok)}.hpct .pr.low i{background:var(--bad)}
 .apercu{position:sticky;top:0;z-index:50;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 16px;background:var(--gold,#c9a227);color:#1b1516;font-weight:600}.apercu button{min-height:40px}
 .verdict{margin:8px 0 12px;padding:12px 14px;border-radius:12px;border:2px solid;font-size:15px;line-height:1.4}.verdict b{font-size:17px}.verdict.ok{border-color:var(--ok);background:light-dark(#e7f6ec,#163020)}.verdict.no{border-color:var(--warn);background:light-dark(#fdf3e1,#33280f)}
+.jauge{position:relative;height:22px;border-radius:99px;background:var(--line);overflow:hidden;margin:8px 0}
+.jauge i,.jauge s{position:absolute;top:0;bottom:0;left:0;display:block;text-decoration:none}
+.jauge i{border-radius:99px 0 0 99px}
+.jauge.r i{background:#c0392b}.jauge.o i{background:#e67e22}.jauge.g i{background:#1e8a44}
+.jauge s{background:repeating-linear-gradient(135deg,var(--c) 0 8px,transparent 8px 14px);--c:#c0392b;opacity:.85}
+.jauge.o s{--c:#e67e22}.jauge.g s{--c:#1e8a44}
+.jl{margin:0 0 6px;font-size:14px}
