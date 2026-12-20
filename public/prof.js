@@ -131,7 +131,7 @@ V.accueil=()=>{
  return `<div class="hgrid">
  <section class="card hcard"><h3>Prochain cours · ${esc(fds(nc))}</h3>
   <p class="hbig"><b>${sur.length}</b> élève${sur.length>1?"s":""} attendu${sur.length>1?"s":""}${may.length?` <span class="small mute">+ ${may.length} peut-être</span>`:""}</p><p class="small mute" style="margin:-4px 0 12px">Selon la formule de chaque élève (1 ou 2 cours par semaine).</p>
-  <button class="p hbtn" data-a="appel">Faire l'appel</button></section>
+  <button class="p hbtn" data-a="appel">Faire l'appel</button><button class="hbtn" style="margin-top:8px" data-a="grpM">✉️ Envoyer un message aux élèves</button></section>
  <section class="card hcard"><h3>Prochain stage</h3>${stg?`<p style="margin:0"><b>${esc(stg.titre)}</b> · ${esc(fds(stg.date))}</p>
   <p class="hbig"><b>${ins.length}</b> inscrit${ins.length>1?"s":""}</p><div class="hchips">${ins.map(chip).join("")||'<span class="small mute">Personne pour l\'instant.</span>'}</div><a href="#stages" class="small">Voir le stage</a>`:'<p class="mute small">Aucun stage à venir.</p><a href="#stages" class="small">Créer un stage</a>'}</section>
  <div class="hper"><span class="small mute">Période :</span><button type="button" class="${hp===30?"on":""}" data-a="hper" data-d="30">1 mois</button><button type="button" class="${hp===91?"on":""}" data-a="hper" data-d="91">3 mois</button></div>
@@ -397,6 +397,7 @@ function coursM(id,date){
  ${oth.length?`<details ${oth.some(e=>pres[e.id])?"open":""}><summary class="small" style="cursor:pointer;margin:10px 0">Autres élèves, pas attendus ce jour (${oth.length})</summary><table><tbody>${oth.map(e=>row(e,0)).join("")}</tbody></table></details>`:""}
  </div><div class="mf">${id?`<button type="button" data-a="delCours" data-id="${esc(id)}">Supprimer</button>`:""}<span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="p" data-a="saveCours" data-id="${esc(id||"")}">Enregistrer</button></div></form>`,{t:"cours",id,pres,tech:[...(x.techniques||[])]});
  gauge();count()}
+function grpRefresh(){dlg.querySelectorAll("#grpEl [data-id]").forEach(b=>b.classList.toggle("on",modal.sel.includes(b.dataset.id)));$("grpN").textContent=modal.sel.length}
 function gauge(){let t=0;CATS.forEach((k,i)=>{const v=Number($("th"+i).value);t+=v;$("thv"+i).textContent=v+" min"});const d=Number($("k_dur").value)||120;const g=$("gauge");g.textContent=`${t} / ${d} min`;g.className="gauge "+(t===d?"ok":t>d?"bad":"warn")}
 function count(){const v=Object.values(modal.pres);$("cnt").textContent=`${v.filter(x=>x==="P").length} présents · ${v.filter(x=>x==="E").length} excusés · ${v.filter(x=>x==="A").length} absents`}
 
@@ -515,6 +516,20 @@ const A={
  iNo:d=>{api.del("inscriptions",d.id);toast("Inscription refusée")},
  dOk:d=>{const q=S.demandes[d.id];api.set("users",d.id,{role:"prof",email:q?.email||""});api.del("demandes",d.id);toast("Accès professeur donné")},
  dNo:d=>{api.del("demandes",d.id);toast("Demande refusée")},
+ grpM:()=>{const el=actifs(),gs=[...new Set(el.map(e=>e.grade||0))].sort((a,b)=>a-b);
+  openM(`<form method="dialog">${head("Message aux élèves")}<div class="mb">
+  <h3>À qui ?</h3><div class="chips"><button type="button" class="chip" data-a="gsel" data-k="all">Tous les élèves (${el.length})</button>${gs.map(g=>`<button type="button" class="chip" data-a="gsel" data-k="g${g}">${gname(g)} (${el.filter(e=>(e.grade||0)===g).length})</button>`).join("")}</div>
+  <p class="small mute" style="margin:8px 0 4px">Ou touchez les élèves un par un :</p>
+  <div class="chips" id="grpEl">${el.map(e=>`<button type="button" class="chip" data-a="gtog" data-id="${esc(e.id)}">${esc(nom(e))}</button>`).join("")}</div>
+  <p class="small"><b id="grpN">0</b> destinataire(s)</p>
+  <label>Type<select id="g_type"><option>Information</option><option>Motivation</option><option>Exercice à la maison</option><option>Conseil technique</option></select></label>
+  <label>Message<textarea id="g_txt" placeholder="Ex. Pas de cours jeudi, on se retrouve lundi !"></textarea></label></div>
+  <div class="mf"><span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="p" data-a="grpSend">Envoyer</button></div></form>`,{t:"grp",sel:[]})},
+ gsel:d=>{const el=actifs(),ids=d.k==="all"?el.map(e=>e.id):el.filter(e=>"g"+(e.grade||0)===d.k).map(e=>e.id),all=ids.every(id=>modal.sel.includes(id));
+  modal.sel=all?modal.sel.filter(id=>!ids.includes(id)):[...new Set([...modal.sel,...ids])];grpRefresh()},
+ gtog:d=>{modal.sel=modal.sel.includes(d.id)?modal.sel.filter(x=>x!==d.id):[...modal.sel,d.id];grpRefresh()},
+ grpSend(){const t=fv("g_txt");if(!modal.sel.length){toast("Choisissez au moins un élève");return}if(!t){toast("Écrivez le message");return}
+  const c=new Date().toISOString(),ty=fv("g_type");modal.sel.forEach(id=>api.add("messages",{eleveId:id,de:"prof",type:ty,date:today(),texte:t,lu:false,cree:c}));toast(`Message envoyé à ${modal.sel.length} élève${modal.sel.length>1?"s":""}`);closeM()},
  mVu:d=>{api.update("messages",d.id,{lu:true})},
  gtg:(d,b)=>{const s=new Set(modal.gp);s.has(d.id)?s.delete(d.id):s.add(d.id);modal.gp=[...s];b.classList.toggle("on")},
  itg:(d,b)=>{const s=new Set(modal.ins);s.has(d.id)?s.delete(d.id):s.add(d.id);modal.ins=[...s];b.classList.toggle("on");$("icnt").textContent=s.size},
