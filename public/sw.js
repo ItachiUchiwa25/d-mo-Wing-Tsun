@@ -1,5 +1,5 @@
 // Service worker : garde l'appli disponible sans réseau et affiche les notifications reçues en arrière-plan.
-const VERSION = "wt-v3";
+const VERSION = "wt-v4";
 const SHELL = ["/", "/index.html", "/styles.css", "/app.js", "/prof.js", "/eleve.js", "/firebase-config.js", "/manifest.webmanifest", "/icons/logo-192.png", "/icons/logo-512.png", "/icons/logo-rond.png", "/icons/logo-complet.jpg"];
 
 importScripts("/firebase-config.js");
@@ -20,7 +20,8 @@ self.addEventListener("fetch", (e) => {
   if (!ours && !lib) return;
   if (ours && u.pathname.startsWith("/__/")) return;
   e.respondWith(
-    fetch(e.request)
+    // « no-cache » : toujours vérifier auprès du serveur, pour que chaque mise à jour arrive tout de suite.
+    fetch(e.request, ours ? { cache: "no-cache" } : undefined)
       .then((r) => { if (r.ok) { const c = r.clone(); caches.open(VERSION).then((x) => x.put(e.request, c)); } return r; })
       .catch(() => caches.match(e.request).then((r) => r || (e.request.mode === "navigate" ? caches.match("/index.html") : Response.error())))
   );
