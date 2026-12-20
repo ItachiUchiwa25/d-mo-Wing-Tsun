@@ -1,5 +1,5 @@
 // Service worker : garde l'appli disponible sans réseau et affiche les notifications reçues en arrière-plan.
-const VERSION = "wt-v5";
+const VERSION = "wt-v6";
 const SHELL = ["/", "/index.html", "/styles.css", "/app.js", "/prof.js", "/eleve.js", "/firebase-config.js", "/manifest.webmanifest", "/icons/logo-192.png", "/icons/logo-512.png", "/icons/logo-rond.png", "/icons/logo-complet.jpg", "/icons/badge-96.png"];
 
 importScripts("/firebase-config.js");
