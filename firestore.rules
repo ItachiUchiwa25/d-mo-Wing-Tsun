@@ -84,7 +84,7 @@ service cloud.firestore {
     match /messages/{id} {
       allow read: if isProf() || (myEleve() != null && resource.data.eleveId == myEleve());
       allow create: if isProf() || (myEleve() != null && request.resource.data.eleveId == myEleve() && request.resource.data.de == "eleve");
-      allow update: if isProf() || (myEleve() != null && resource.data.eleveId == myEleve() && onlyChanged(["lu"]));
+      allow update: if isProf() || (myEleve() != null && resource.data.eleveId == myEleve() && onlyChanged(["lu", "efface"]));
       allow delete: if isProf();
     }
   }

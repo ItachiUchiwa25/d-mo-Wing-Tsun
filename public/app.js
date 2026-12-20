@@ -176,6 +176,17 @@ function choiceScreen(user, msg = "") {
 }
 
 /* ---------- Notifications ---------- */
+// L'appli s'ouvre sur l'Accueil, sauf si on vient d'une notification (?n=1) : on va alors sur la bonne page.
+// ?rep=ID : bouton « Répondre » de la notification, ouvre directement la réponse à ce message.
+function ouvrir() {
+  const q = new URLSearchParams(location.search);
+  if (q.get("rep")) sessionStorage.setItem("wt-rep", q.get("rep"));
+  history.replaceState(null, "", location.pathname + (q.get("n") && location.hash ? location.hash : "#accueil"));
+}
+const notifOpts = (d) => ({
+  body: d.body || "", icon: "/icons/logo-192.png", badge: "/icons/badge-96.png", tag: d.tag || undefined, vibrate: [200, 100, 200],
+  data: { url: d.url || "/", id: d.id || "" }, actions: d.id ? [{ action: "repondre", title: "Répondre" }] : [],
+});
 async function enablePush(uid) {
   try {
     if (!(await isSupported())) { toast("Notifications non disponibles : sur iPhone, ajoutez d'abord l'appli à l'écran d'accueil"); return; }
@@ -224,7 +235,7 @@ onAuthStateChanged(auth, (user) => {
     isSupported().then((ok) => ok && onMessage(getMessaging(app), (p) => {
       const d = { ...(p.notification || {}), ...(p.data || {}) };
       // Appli ouverte : on montre aussi la notification du téléphone (écran de verrouillage, barre du haut).
-      navigator.serviceWorker?.ready.then((r) => r.showNotification(d.title || "Wing Tsun Loverval", { body: d.body || "", icon: "/icons/logo-192.png", badge: "/icons/badge-96.png", tag: d.tag || undefined, vibrate: [200, 100, 200], data: { url: d.url || "/" } })).catch(() => {});
+      navigator.serviceWorker?.ready.then((r) => r.showNotification(d.title || "Wing Tsun Loverval", notifOpts(d))).catch(() => {});
     })).catch(() => {});
     const apercu = u.role === "prof" ? sessionStorage.getItem("wt-apercu") : null;
     if (apercu) {
@@ -242,12 +253,12 @@ onAuthStateChanged(auth, (user) => {
     } else if (u.role === "prof") {
       $("sub").textContent = "Espace professeur";
       $("nav").innerHTML = [["accueil", "Accueil"], ["eleves", "Élèves"], ["cours", "Cours &amp; appel"], ["techniques", "Techniques"], ["materiel", "Matériel"], ["stages", "Stages"], ["rappels", "Cotisations"], ["stats", "Statistiques"], ["reglages", "Réglages"]].map(([h, l]) => `<a href="#${h}">${l}</a>`).join("");
-      history.replaceState(null, "", "#accueil");
+      ouvrir();
       startProf(api);
     } else {
       $("sub").textContent = "Mon espace élève";
       // L'appli élève s'ouvre toujours sur « Ma progression » (pas sur le dernier onglet visité).
-      history.replaceState(null, "", "#accueil");
+      ouvrir();
       startEleve(api, u.eleveId, user.uid);
     }
   }, (e) => { console.error(e); codeScreen(user); });

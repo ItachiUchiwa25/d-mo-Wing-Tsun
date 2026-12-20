@@ -14,6 +14,9 @@ export function startEleve(api, eleveId, uid) {
   const SL = { P: "Présent", E: "Excusé", A: "Absent" }, SC = { P: "ok", E: "warn", A: "bad" };
 
   let me = null, msgs = {}, stages = {}, cfg = {};
+  // Réponse en cours (id du message de Seb). Peut venir du bouton « Répondre » d'une notification.
+  let repId = sessionStorage.getItem("wt-rep") || "";
+  sessionStorage.removeItem("wt-rep");
   $("nav").innerHTML = [["accueil", "Ma progression"], ["messages", "Messages"], ["stages", "Stages"], ["profil", "Mes coordonnées"]].map(([h, l]) => `<a href="#${h}">${l}</a>`).join("");
 
   api.watchDoc("eleves", eleveId, (d) => { me = d; render(); });
@@ -34,7 +37,7 @@ export function startEleve(api, eleveId, uid) {
     return `<div class="verdict no"><b>💪 ${ins ? "Avec ce stage" : "Viens au stage"} : +${p.add} h d'un coup vers ton grade !</b><br>Tu passes de ${r(p.h)} h à ${p.t} h sur ${p.c} h. Plus que ${r(p.c - p.t)} h ensuite.${small}</div>`; };
   V.accueil = () => {
     const s = me.suivi || {}, th = Object.entries(s.themes || {}).sort((a, b) => b[1] - a[1]), tm = Math.max(1, ...th.map((x) => x[1]));
-    const last = Object.values(msgs).filter((m) => m.de !== "eleve").sort((a, b) => ((a.cree || a.date) < (b.cree || b.date) ? 1 : -1))[0];
+    const last = Object.values(msgs).filter((m) => m.de !== "eleve" && !m.efface).sort((a, b) => ((a.cree || a.date) < (b.cree || b.date) ? 1 : -1))[0];
     return `<div class="bar"><h2>Bonjour ${esc(me.prenom || "")}</h2></div>
     ${(() => { const h = Number(s.heures) || 0, c = Number(s.cible) || 90, ns = Object.values(stages).filter((x) => x.date >= today()).sort((a, b) => (a.date < b.date ? -1 : 1))[0], p = ns && h < c ? proj(ns) : null, r = (x) => Math.round(x * 10) / 10;
       return `<div class="card"><p style="margin:0 0 6px"><b>${gname(me.grade || 0)}</b> · vers le ${gname((me.grade || 0) + 1)}</p>
@@ -49,10 +52,12 @@ export function startEleve(api, eleveId, uid) {
     <p class="small mute">Cours : ${esc(cfg.horaire || "lundi et jeudi, 20h00 – 22h00")}</p></div></div>`;
   };
   V.messages = () => {
-    const m = Object.values(msgs).sort((a, b) => ((a.cree || a.date) < (b.cree || b.date) ? 1 : -1));
+    const m = Object.values(msgs).filter((x) => !x.efface).sort((a, b) => ((a.cree || a.date) < (b.cree || b.date) ? 1 : -1));
     return `<div class="bar"><h2>Messages</h2></div>
     <form class="card mb" id="dem" style="margin-bottom:18px"><label>Envie de travailler un point ? Écris à Seb<textarea id="d_txt" placeholder="Ex. j'aimerais revoir le Chi Sao au prochain cours"></textarea></label><div><button class="p">Envoyer à Seb</button></div></form>
-    ${m.length ? m.map((x) => `<div class="card msgc ${x.lu || x.de === "eleve" ? "lu" : ""}" style="margin-bottom:10px"><p class="small mute" style="margin:0">${esc(fds(x.date))} · <b>${x.de === "eleve" ? "Moi" : esc(x.type || "Message") + " de Seb"}</b></p><p style="white-space:pre-wrap;margin:6px 0 0">${esc(x.texte)}</p></div>`).join("") : '<p class="empty">Aucun message pour l\'instant.</p>'}`;
+    ${m.length ? m.map((x) => `<div class="card msgc ${x.lu || x.de === "eleve" ? "lu" : ""}" style="margin-bottom:10px"><p class="small mute" style="margin:0">${esc(fds(x.date))} · <b>${x.de === "eleve" ? "Moi" : esc(x.type || "Message") + " de Seb"}</b></p>${x.citation ? `<p class="small mute" style="margin:6px 0 0;border-left:3px solid var(--line,#555);padding-left:8px">${esc(x.citation)}</p>` : ""}<p style="white-space:pre-wrap;margin:6px 0 0">${esc(x.texte)}</p>
+      ${repId === x.id ? `<form class="mrep" id="repf" data-id="${esc(x.id)}" style="margin-top:10px"><textarea id="r_txt" placeholder="Ta réponse à Seb"></textarea><div class="bar" style="margin:8px 0 0"><button type="button" class="s" data-rep="">Annuler</button><button class="p">Envoyer</button></div></form>`
+      : `<div class="bar" style="margin:10px 0 0">${x.de !== "eleve" ? `<button type="button" class="s" data-rep="${esc(x.id)}">Répondre</button>` : ""}<button type="button" class="s" data-eff="${esc(x.id)}">Effacer</button></div>`}</div>`).join("") : '<p class="empty">Aucun message pour l\'instant.</p>'}`;
   };
   V.stages = () => {
     const st = Object.values(stages).filter((s) => s.date >= today()).sort((a, b) => (a.date < b.date ? -1 : 1));
@@ -89,6 +94,7 @@ export function startEleve(api, eleveId, uid) {
     const a = document.activeElement;
     if (a && $("main").contains(a) && a.tagName === "TEXTAREA" && a.value) return; // ne pas effacer un message en cours
     $("main").innerHTML = V[v]();
+    if (v === "messages" && repId && $("r_txt")) { $("r_txt").focus(); $("repf").scrollIntoView({ block: "center" }); }
     if (v === "messages") Object.values(msgs).filter((m) => m.de !== "eleve" && !m.lu).forEach((m) => api.update("messages", m.id, { lu: true }));
   }
   addEventListener("hashchange", render);
@@ -114,6 +120,21 @@ export function startEleve(api, eleveId, uid) {
     $("d_txt").value = "";
     toast("Message envoyé à Seb");
     render();
+  });
+  document.addEventListener("submit", (ev) => {
+    if (ev.target.id !== "repf") return;
+    ev.preventDefault();
+    const t = $("r_txt").value.trim(), o = msgs[ev.target.dataset.id];
+    if (!t) return;
+    api.add("messages", { eleveId, de: "eleve", type: "Réponse", texte: t, reponseA: ev.target.dataset.id, citation: (o?.texte || "").slice(0, 120), date: today(), lu: false, cree: new Date().toISOString(), uid });
+    $("r_txt").value = ""; repId = "";
+    toast("Réponse envoyée à Seb");
+    render();
+  });
+  document.addEventListener("click", (ev) => {
+    const r = ev.target.closest("[data-rep]"), e = ev.target.closest("[data-eff]");
+    if (r) { if ($("r_txt")) $("r_txt").value = ""; repId = r.dataset.rep; render(); return; }
+    if (e) { api.update("messages", e.dataset.eff, { efface: true }); if (repId === e.dataset.eff) repId = ""; toast("Message effacé"); return; }
   });
   document.addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-st]");

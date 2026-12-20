@@ -1,5 +1,5 @@
 // Service worker : garde l'appli disponible sans réseau et affiche les notifications reçues en arrière-plan.
-const VERSION = "wt-v6";
+const VERSION = "wt-v7";
 const SHELL = ["/", "/index.html", "/styles.css", "/app.js", "/prof.js", "/eleve.js", "/firebase-config.js", "/manifest.webmanifest", "/icons/logo-192.png", "/icons/logo-512.png", "/icons/logo-rond.png", "/icons/logo-complet.jpg", "/icons/badge-96.png"];
 
 importScripts("/firebase-config.js");
@@ -36,12 +36,15 @@ if (self.FIREBASE_CONFIG?.apiKey && !self.FIREBASE_CONFIG.apiKey.startsWith("A_R
     return self.registration.showNotification(d.title || "Wing Tsun Loverval", {
       body: d.body || "", icon: "/icons/logo-192.png", badge: "/icons/badge-96.png",
       tag: d.tag || undefined, renotify: !!d.tag, vibrate: [200, 100, 200], timestamp: Date.now(),
-      data: { url: d.url || "/" },
+      data: { url: d.url || "/", id: d.id || "" },
+      // Bouton « Répondre » sur les messages de Seb (balayer la notification l'efface).
+      actions: d.id ? [{ action: "repondre", title: "Répondre" }] : [],
     });
   });
 }
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  const url = e.notification.data?.url || "/";
+  const d = e.notification.data || {};
+  const url = e.action === "repondre" && d.id ? `/?n=1&rep=${encodeURIComponent(d.id)}#messages` : d.url || "/";
   e.waitUntil(self.clients.matchAll({ type: "window" }).then((cs) => { for (const c of cs) { if ("focus" in c) { c.navigate(url); return c.focus(); } } return self.clients.openWindow(url); }));
 });

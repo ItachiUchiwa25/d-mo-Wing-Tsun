@@ -25,9 +25,9 @@ async function tokensFor(q) {
   return out;
 }
 let sent = 0, failed = 0;
-async function push(list, title, body, url) {
+async function push(list, title, body, url, id = "") {
   if (!list.length) return;
-  const res = await getMessaging().sendEach(list.map(({ t }) => ({ token: t, data: { title, body, url, tag: `wt-${Date.now()}` }, webpush: { headers: { Urgency: "high", TTL: "86400" } } })));
+  const res = await getMessaging().sendEach(list.map(({ t }) => ({ token: t, data: { title, body, url, id, tag: `wt-${Date.now()}` }, webpush: { headers: { Urgency: "high", TTL: "86400" } } })));
   sent += res.successCount; failed += res.failureCount;
   // Retire les jetons qui ne marchent plus (appli désinstallée, notifications coupées).
   await Promise.all(res.responses.map((r, i) => {
@@ -68,6 +68,8 @@ async function rappels() {
   return n;
 }
 
+const titreEleve = (type, p) => type === "Réponse" ? `Réponse de ${p}` : type === "Coordonnées modifiées" ? `${p} a modifié ses coordonnées` : `Demande de ${p}`;
+
 async function messages() {
   // Messages des dernières 24 h pas encore notifiés.
   const depuis = new Date(Date.now() - 24 * 3600e3).toISOString();
@@ -81,10 +83,10 @@ async function messages() {
     const court = (m.texte || "").slice(0, 140);
     if (m.de === "eleve") {
       const e = (await db.doc(`eleves/${m.eleveId}`).get()).data() || {};
-      await push(await tokensFor(db.collection("users").where("role", "==", "prof")), `Demande de ${e.prenom || "un élève"}`, court, "/#accueil");
+      await push(await tokensFor(db.collection("users").where("role", "==", "prof")), titreEleve(m.type, e.prenom || "Un élève"), court, "/?n=1#accueil");
     } else if (m.eleveId) {
       const titre = m.de === "systeme" ? m.type || "Rappel" : `${m.type || "Message"} de Seb`;
-      await push(await tokensFor(db.collection("users").where("eleveId", "==", m.eleveId)), titre, court, "/#messages");
+      await push(await tokensFor(db.collection("users").where("eleveId", "==", m.eleveId)), titre, court, "/?n=1#messages", d.id);
     }
     n++;
   }

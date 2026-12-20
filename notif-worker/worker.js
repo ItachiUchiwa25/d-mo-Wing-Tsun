@@ -58,12 +58,12 @@ async function tokensFor(env, where) {
   return docs.flatMap((d) => (obj(d.fields).fcmTokens || []).map((t) => ({ t, name: d.name })));
 }
 
-async function push(env, list, title, body, url, stats) {
+async function push(env, list, title, body, url, stats, id = "") {
   for (const { t, name } of list) {
     const r = await g(env, `https://fcm.googleapis.com/v1/projects/${env.PROJET}/messages:send`, {
       method: "POST",
       // Message « data » seulement : l'appli affiche elle-même la notification (logo du club + texte). Urgence haute = réveille le téléphone.
-      body: JSON.stringify({ message: { token: t, data: { title, body, url, tag: `wt-${Date.now()}` }, webpush: { headers: { Urgency: "high", TTL: "86400" } } } }),
+      body: JSON.stringify({ message: { token: t, data: { title, body, url, id, tag: `wt-${Date.now()}` }, webpush: { headers: { Urgency: "high", TTL: "86400" } } } }),
     });
     if (r.ok) { stats.sent++; continue; }
     stats.failed++;
@@ -77,6 +77,8 @@ async function push(env, list, title, body, url, stats) {
     }
   }
 }
+
+const titreEleve = (type, p) => type === "Réponse" ? `Réponse de ${p}` : type === "Coordonnées modifiées" ? `${p} a modifié ses coordonnées` : `Demande de ${p}`;
 
 async function traiter(env) {
   const stats = { msg: 0, sent: 0, failed: 0 };
@@ -99,10 +101,10 @@ async function traiter(env) {
     if (m.de === "eleve") {
       const r = await g(env, `/eleves/${encodeURIComponent(m.eleveId || "x")}`);
       const e = r.ok ? obj((await r.json()).fields) : {};
-      await push(env, await tokensFor(env, eq("role", "prof")), `Demande de ${e.prenom || "un élève"}`, court, "/#accueil", stats);
+      await push(env, await tokensFor(env, eq("role", "prof")), titreEleve(m.type, e.prenom || "Un élève"), court, "/?n=1#accueil", stats);
     } else if (m.eleveId) {
       const titre = m.de === "systeme" ? m.type || "Rappel" : `${m.type || "Message"} de Seb`;
-      await push(env, await tokensFor(env, eq("eleveId", m.eleveId)), titre, court, "/#messages", stats);
+      await push(env, await tokensFor(env, eq("eleveId", m.eleveId)), titre, court, "/?n=1#messages", stats, d.name.split("/").pop());
     }
   }
   console.log(`messages traités : ${stats.msg} · notifications envoyées : ${stats.sent} · échecs : ${stats.failed}`);
