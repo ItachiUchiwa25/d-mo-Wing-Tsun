@@ -113,41 +113,33 @@ function render(){
 }
 addEventListener("hashchange",render);
 
+let hp=30; // période de l'accueil : 30 ou 91 jours
+function techSeen(days){const from=addDays(today(),-days),cs=coursFaits().filter(c=>c.date>=from&&c.date<=today()),k={};
+ cs.forEach(c=>{const ids=new Set([...(c.techniques||[]),...Object.values(c.programmes||{}).flatMap(x=>x.t||[])]);ids.forEach(id=>{if(S.techniques[id])k[id]=(k[id]||0)+1})});
+ const all=vals("techniques").map(t=>[t,k[t.id]||0]);return{n:cs.length,used:cs.some(c=>(c.techniques||[]).length||c.programmes),
+  plus:all.filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,5),moins:all.sort((a,b)=>a[1]-b[1]||lv(a[0])-lv(b[0])).slice(0,5)}}
 V.accueil=()=>{
- const el=actifs(),st=el.map(e=>[e,stat(e,30)]);
- const assV=st.filter(([,s])=>s.ass!==null);const ass=assV.length?Math.round(assV.reduce((a,[,s])=>a+s.ass,0)/assV.length):null;
- const pend=el.filter(e=>["warn","bad"].includes(cotis(e)[1])),ready=st.filter(([e,s])=>s.pct>=100||e.pretPassage);
- const nc=nextCourse(),stg=vals("stages").filter(s=>s.date>=today()).sort((a,b)=>a.date<b.date?-1:1)[0];
- const prets=vals("materiel").filter(m=>m.pretA&&S.eleves[m.pretA]);
- const low=vals("materiel").filter(m=>Number(m.seuil)>0&&Number(m.quantite)<=Number(m.seuil));
- const med=el.filter(e=>(e.medical||"").trim()&&!/^(r\.?a\.?s\.?|aucun)/i.test(e.medical.trim()));
- const wish=vals("messages").filter(m=>m.de==="eleve"&&!m.lu&&S.eleves[m.eleveId]).sort((a,b)=>(a.cree||"")<(b.cree||"")?1:-1);
- const plan=vals("cours").find(c=>c.date===nc);
- return `<div class="bar"><h2>Bonjour, voici le club aujourd'hui</h2><button class="p" data-a="appel">Faire l'appel</button><button data-a="newEleve">+ Élève</button></div>
- <div class="kpis">
-  <div class="card kpi"><b>${el.length}</b><span>élèves inscrits au club</span></div>
-  <div class="card kpi"><b>${ass===null?"—":ass+"%"}</b><span>assiduité sur 30 jours</span></div>
-  <a href="#rappels" class="card kpi ${dues().length?"al":""}" style="color:inherit;text-decoration:none"><b>${dues().length}</b><span>rappels cotisation / assurance</span></a>
-  <div class="card kpi"><b>${ready.length}</b><span>prêts pour un passage</span></div>
- </div>
- <div class="cols">
-  <div class="card"><h3>Prochain cours</h3><p><b>${esc(fds(nc))}</b> · ${esc(cfg().horaire)}</p>
-   ${(()=>{const sur=el.filter(e=>attendu(e,nc)===1),may=el.filter(e=>attendu(e,nc)===0.5);return `<p><b>${sur.length}</b> élève${sur.length>1?"s":""} attendu${sur.length>1?"s":""}${may.length?` + <b>${may.length}</b> qui peu${may.length>1?"vent":"t"} venir (1 cours au choix)`:""}</p>${sur.length||may.length?`<p class="small mute">${sur.map(e=>esc(nom(e))).join(", ")}${may.length?(sur.length?" · ":"")+"peut-être : "+may.map(e=>esc(nom(e))).join(", "):""}</p>`:""}`})()}
-   ${plan?`<p class="small">Séance préparée : ${Object.entries(plan.themes||{}).filter(([,v])=>v>0).map(([k,v])=>esc(k)+" "+v+" min").join(" · ")||"aucun thème"}</p><button data-a="editCours" data-id="${esc(plan.id)}">Ouvrir la séance</button>`:`<p class="mute small">Aucune séance préparée.</p><div class="bar" style="margin:0"><button class="p" data-a="appel">Faire l'appel</button><button data-a="prep" data-d="${nc}">Préparer ce cours</button></div>`}
-  </div>
-  <div class="card"><h3>Prochain stage</h3>${stg?`<p><b>${esc(stg.titre)}</b><br>${esc(fd(stg.date))} · ${esc(stg.heure||"")}</p><div class="pr g"><i style="width:${Math.min(100,(stg.inscrits||[]).length/(Number(stg.places)||20)*100)}%"></i></div><p class="small">${(stg.inscrits||[]).length} / ${Number(stg.places)||20} inscrits</p><a href="#stages">Voir les stages</a>`:`<p class="mute">Aucun stage à venir.</p><a href="#stages">Créer un stage</a>`}</div>
-  <div class="card"><h3>À surveiller</h3><ul class="list small">
-   ${pend.map(e=>`<li><a href="#" data-a="fiche" data-id="${esc(e.id)}">${esc(nom(e))}</a> : cotisation <span class="${cotis(e)[1]}">${cotis(e)[0].toLowerCase()}</span></li>`).join("")}
-   ${el.filter(e=>assur(e)[1]!=="ok"&&assur(e)[1]!=="mute").map(e=>`<li><a href="#" data-a="fiche" data-id="${esc(e.id)}">${esc(nom(e))}</a> : assurance <span class="${assur(e)[1]}">${assur(e)[0].toLowerCase()}</span></li>`).join("")}
-   ${ready.map(([e,s])=>`<li><a href="#" data-a="fiche" data-id="${esc(e.id)}">${esc(nom(e))}</a> : ${s.h} h / ${s.cible} h, prêt pour le passage</li>`).join("")}
-   ${low.map(m=>`<li>Stock bas : ${esc(m.nom)} (${Number(m.quantite)||0})</li>`).join("")}
-   ${prets.map(m=>`<li>${esc(m.nom)} prêté à ${esc(nom(S.eleves[m.pretA]))}</li>`).join("")}
-  </ul>${!pend.length&&!ready.length&&!low.length&&!prets.length?'<p class="mute small">Rien à signaler.</p>':""}</div>
-  <div class="card"><h3>Infos médicales à garder en tête</h3>${med.length?`<ul class="list small">${med.map(e=>`<li><b>${esc(nom(e))}</b> : ${esc(e.medical)}</li>`).join("")}</ul>`:'<p class="mute small">Aucune information signalée.</p>'}</div>
-  ${wish.length?`<div class="card"><h3>Demandes des élèves</h3><ul class="list small">${wish.map(m=>`<li><a href="#" data-a="lireDemande" data-id="${esc(m.id)}">${esc(nom(S.eleves[m.eleveId]))}</a> : ${esc(m.texte)}</li>`).join("")}</ul></div>`:""}
+ const el=actifs(),nc=nextCourse(),sur=el.filter(e=>attendu(e,nc)===1),may=el.filter(e=>attendu(e,nc)===0.5);
+ const stg=vals("stages").filter(s=>s.date>=today()).sort((a,b)=>a.date<b.date?-1:1)[0],ins=stg?(stg.inscrits||[]).map(id=>S.eleves[id]).filter(Boolean):[];
+ const st=el.map(e=>[e,stat(e,hp)]).sort((a,b)=>(a[1].ass??101)-(b[1].ass??101));
+ const ts=techSeen(hp),nd=dues().length,lbl=hp===30?"1 mois":"3 mois";
+ const chip=e=>`<a href="#" class="hchip" data-a="fiche" data-id="${esc(e.id)}">${esc(nom(e))}</a>`;
+ const tl=(l,cls)=>l.length?`<ol class="hlist">${l.map(([t,n])=>`<li><span>${esc(t.nom)}<br><span class="small mute">${esc(t.categorie)}</span></span><b class="${cls}">${n?n+" cours":"jamais"}</b></li>`).join("")}</ol>`:'<p class="small mute">Rien sur la période.</p>';
+ return `<div class="hgrid">
+ <section class="card hcard"><h3>Prochain cours · ${esc(fds(nc))}</h3>
+  <p class="hbig"><b>${sur.length}</b> attendu${sur.length>1?"s":""}${may.length?` <span class="small mute">+ ${may.length} peut-être</span>`:""}</p>
+  <div class="hchips">${sur.map(chip).join("")}${may.map(e=>chip(e).replace('class="hchip"','class="hchip may"')).join("")}</div>
+  <button class="p hbtn" data-a="appel">Faire l'appel</button></section>
+ <section class="card hcard"><h3>Prochain stage</h3>${stg?`<p style="margin:0"><b>${esc(stg.titre)}</b> · ${esc(fds(stg.date))}</p>
+  <p class="hbig"><b>${ins.length}</b> / ${Number(stg.places)||20} ont confirmé</p><div class="hchips">${ins.map(chip).join("")||'<span class="small mute">Personne pour l\'instant.</span>'}</div><a href="#stages" class="small">Voir le stage</a>`:'<p class="mute small">Aucun stage à venir.</p><a href="#stages" class="small">Créer un stage</a>'}</section>
+ <div class="hper"><span class="small mute">Période :</span><button type="button" class="${hp===30?"on":""}" data-a="hper" data-d="30">1 mois</button><button type="button" class="${hp===91?"on":""}" data-a="hper" data-d="91">3 mois</button></div>
+ <section class="card hcard"><h3>Présences par élève · ${lbl}</h3>
+  ${st.length?`<ul class="hlist">${st.map(([e,s])=>`<li data-a="fiche" data-id="${esc(e.id)}" style="cursor:pointer"><span><b>${esc(nom(e))}</b><br><span class="small mute">${s.p} présence${s.p>1?"s":""}${s.last?" · dernière "+esc(fds(s.last)):""}</span></span><span class="hpct"><span class="pr ${s.ass!==null&&s.ass<50?"low":""}"><i style="width:${s.ass||0}%"></i></span><b>${s.ass===null?"—":s.ass+"%"}</b></span></li>`).join("")}</ul>`:'<p class="mute small">Aucun élève.</p>'}
+  <p class="small mute" style="margin-bottom:0">% calculé sur les cours où l'élève est attendu (1 ou 2 cours par semaine). Les plus bas en haut.</p></section>
+ <section class="card hcard"><h3>Techniques · ${lbl}</h3>
+  ${!vals("techniques").length?'<p class="small mute">Aucune technique enregistrée.</p>':!ts.used?`<p class="small mute">Pas encore de techniques notées dans les cours de la période (${ts.n} cours). Elles se remplissent quand Seb note les techniques d'un cours.</p>`:`<div class="f2"><div><h4>Les plus vues</h4>${tl(ts.plus,"ok")}</div><div><h4>Les moins vues</h4>${tl(ts.moins,"warn")}</div></div>`}</section>
+ ${nd?`<a href="#rappels" class="card hcard al" style="color:inherit;text-decoration:none"><b>${nd}</b> rappel${nd>1?"s":""} cotisation / assurance à envoyer</a>`:""}
  </div>`};
-
-let fq="",fg="",fs="actifs";
 V.eleves=()=>{
  let el=vals("eleves").sort((a,b)=>nom(a).localeCompare(nom(b)));
  return `<div class="bar"><h2>Élèves</h2>
@@ -455,6 +447,7 @@ const A={
  async csvEleves(){await exp("eleves.csv",[["Prénom","Nom","Grade","Téléphone","E-mail","Adresse","Naissance","Urgence","Inscription","Dernier passage","Cotisation","Assurance","Heures vers grade","Assiduité 90j","Actif"],...vals("eleves").map(e=>{const s=stat(e);return[e.prenom,e.nom,gname(e.grade||0),e.tel,e.email,e.adresse,e.naissance,e.urgence,e.inscription,e.dernierPassage,cotis(e)[0],e.assurance,s.h,s.ass??"",e.actif===false?"non":"oui"]})])},
  async csvPres(){const el=vals("eleves").sort((a,b)=>nom(a).localeCompare(nom(b)));const cf=coursFaits();await exp("presences.csv",[["Date","Séance",...el.map(nom)],...cf.map(c=>[c.date,c.titre||"Cours",...el.map(e=>c.presences?.[e.id]||"")])])},
  async csvMat(){await exp("materiel.csv",[["Article","Catégorie","Quantité","État","Emplacement","Prêté à","Prix"],...vals("materiel").map(m=>[m.nom,m.categorie,m.quantite,m.etat,m.emplacement,m.pretA&&S.eleves[m.pretA]?nom(S.eleves[m.pretA]):"",m.prix])])},
+ hper:d=>{hp=Number(d.d);render()},
  appel:()=>{qInit();if(location.hash==="#appel")render();else location.hash="appel"},
  qtap:(d,b)=>{Q.pres[d.id]=Q.pres[d.id]==="P"?undefined:"P";if(!Q.pres[d.id])delete Q.pres[d.id];render()},
  qset:(d)=>{Q.pres[d.id]=Q.pres[d.id]===d.s?undefined:d.s;if(!Q.pres[d.id])delete Q.pres[d.id];render()},

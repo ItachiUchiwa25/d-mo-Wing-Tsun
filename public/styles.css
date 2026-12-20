@@ -102,3 +102,17 @@ dialog::backdrop{background:#0009}
 .qoth summary{cursor:pointer;padding:14px 4px;font-weight:600}
 .qbar{position:sticky;bottom:0;display:flex;gap:10px;align-items:center;margin:16px -16px -80px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
 .qbar .qcnt{flex:1;text-align:center}.qbar button{min-height:48px}
+
+/* Accueil téléphone */
+.hgrid{display:grid;gap:14px;max-width:760px;margin:auto}
+.hcard{padding:16px}.hcard h3{margin:0 0 8px}.hcard h4{margin:6px 0;font-size:15px}
+.hbig{margin:6px 0 10px;font-size:18px}.hbig b{font-size:30px}
+.hchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.hchip{border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:15px;color:inherit;text-decoration:none;background:var(--bg)}
+.hchip.may{border-style:dashed;color:var(--mute)}
+.hbtn{width:100%;min-height:50px;font-size:17px}
+.hlist{list-style:none;margin:0;padding:0}.hlist li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.hlist li:last-child{border:0}
+.hpct{display:flex;align-items:center;gap:8px;flex:none}.hpct .pr{width:70px;margin:0}.hpct b{width:3em;text-align:end}
+.pr.low i{background:var(--bad)}
+.hper{display:flex;gap:6px;align-items:center;justify-content:center}.hper button{min-height:40px;border-radius:99px;padding:0 18px}.hper button.on{background:var(--red);color:#fff;border-color:var(--red)}
+.hpct .pr i{background:var(--ok)}.hpct .pr.low i{background:var(--bad)}
