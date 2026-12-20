@@ -99,6 +99,7 @@ function authScreen(tab = "in", msg = "") {
     $("a_err").textContent = "";
     try {
       localStorage.setItem("wt-mail", m);
+      touche();
       if (tab === "in") await signInWithEmailAndPassword(auth, m, p);
       else {
         pendingCode = ($("a_code")?.value || "").trim().toUpperCase();
@@ -188,9 +189,20 @@ async function enablePush(uid) {
 }
 
 let stopUser = null, started = null;
+/* ---------- Déconnexion automatique après 15 minutes sans utilisation ---------- */
+const INACTIF = 15 * 60 * 1000;
+const touche = () => localStorage.setItem("wt-last", String(Date.now()));
+["pointerdown", "keydown", "scroll", "touchstart"].forEach((t) => addEventListener(t, touche, { passive: true }));
+const trop = () => Date.now() - Number(localStorage.getItem("wt-last") || 0) > INACTIF;
+setInterval(() => { if (auth.currentUser && trop()) signOut(auth); }, 30000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && auth.currentUser && trop()) signOut(auth); });
+
 onAuthStateChanged(auth, (user) => {
   stopUser?.(); stopUser = null;
   if (!user) { if (started) location.reload(); welcome(); return; }
+  // Appli rouverte après plus de 15 minutes : on redemande la connexion.
+  if (trop() && localStorage.getItem("wt-last")) { localStorage.removeItem("wt-last"); signOut(auth); return; }
+  touche();
   $("btnOut").onclick = () => signOut(auth);
   // Les notifications ne sont pas encore branchées (clé VAPID + envoi automatique, qui demande le forfait Blaze) : bouton caché d'ici là.
   $("btnNotif").hidden = !self.VAPID_KEY || self.VAPID_KEY === "A_REMPLIR";

@@ -98,7 +98,11 @@ function nextCourse(){const c=cfg(),d=new Date();const nowH=d.getHours();for(let
 const V={};
 /* ---------- Appel rapide (téléphone) ---------- */
 let Q=null;
-function qInit(date){const c=cfg(),t=today();date=date||(c.jours.includes(dow(t))?t:nextCourse());const x=vals("cours").find(k=>k.date===date);Q={date,pres:{...(x?.presences||{})},id:x?.id||null}}
+function qInit(date){const c=cfg(),t=today();let sv=null;try{sv=JSON.parse(localStorage.getItem("wt-appel")||"null")}catch{}if(sv&&sv.date<addDays(t,-1))sv=null;
+ if(!date&&sv?.date)date=sv.date;date=date||(c.jours.includes(dow(t))?t:nextCourse());const x=vals("cours").find(k=>k.date===date);
+ Q={date,pres:{...(x?.presences||{}),...(sv?.date===date?sv.pres:{})},id:x?.id||null}}
+/* l'appel en cours est gardé sur le téléphone tant qu'il n'est pas enregistré (coupure, déconnexion automatique) */
+const qKeep=()=>{if(Q)localStorage.setItem("wt-appel",JSON.stringify({date:Q.date,pres:Q.pres}))};
 V.appel=()=>{if(!Q)qInit();
  const all=actifs().filter(e=>!e.inscription||e.inscription<=Q.date||Q.pres[e.id]),att=all.filter(e=>attendu(e,Q.date)>0),oth=all.filter(e=>!attendu(e,Q.date));
  const v=Object.values(Q.pres),np=v.filter(x=>x==="P").length;
@@ -469,14 +473,14 @@ const A={
  apercu:d=>{sessionStorage.setItem("wt-apercu",d.id);location.hash="accueil";location.reload()},
  hper:d=>{hp=Number(d.d);render()},
  appel:()=>{qInit();if(location.hash==="#appel")render();else location.hash="appel"},
- qtap:(d,b)=>{Q.pres[d.id]=Q.pres[d.id]==="P"?undefined:"P";if(!Q.pres[d.id])delete Q.pres[d.id];render()},
- qset:(d)=>{Q.pres[d.id]=Q.pres[d.id]===d.s?undefined:d.s;if(!Q.pres[d.id])delete Q.pres[d.id];render()},
- qall:()=>{actifs().filter(e=>attendu(e,Q.date)>0&&!Q.pres[e.id]).forEach(e=>Q.pres[e.id]="P");render()},
+ qtap:(d,b)=>{Q.pres[d.id]=Q.pres[d.id]==="P"?undefined:"P";if(!Q.pres[d.id])delete Q.pres[d.id];qKeep();render()},
+ qset:(d)=>{Q.pres[d.id]=Q.pres[d.id]===d.s?undefined:d.s;if(!Q.pres[d.id])delete Q.pres[d.id];qKeep();render()},
+ qall:()=>{actifs().filter(e=>attendu(e,Q.date)>0&&!Q.pres[e.id]).forEach(e=>Q.pres[e.id]="P");qKeep();render()},
  async qsave(){const att=actifs().filter(e=>(!e.inscription||e.inscription<=Q.date)&&attendu(e,Q.date)===1);const pres={...Q.pres};att.forEach(e=>{if(!pres[e.id])pres[e.id]="A"});
   if(!Object.values(pres).some(x=>x==="P")){toast("Touchez au moins un élève présent");return}
   const c=cfg(),x=Q.id&&S.cours[Q.id]||vals("cours").find(k=>k.date===Q.date);
   const o={...(x||{titre:"Cours collectif",duree:c.duree,themes:Object.fromEntries(CATS.map(k=>[k,0])),techniques:[]}),date:Q.date,presences:pres};o.statut=Q.date<=today()?"fait":"prévu";if(x)o.id=x.id;
-  await save("cours",o);const n=Object.values(pres).filter(v=>v==="P").length;Q=null;toast(`Appel enregistré : ${n} présent${n>1?"s":""}`);location.hash="accueil"},
+  await save("cours",o);const n=Object.values(pres).filter(v=>v==="P").length;Q=null;localStorage.removeItem("wt-appel");toast(`Appel enregistré : ${n} présent${n>1?"s":""}`);location.hash="accueil"},
  prep:d=>{const c=vals("cours").find(x=>x.date===d.d);coursM(c?.id,d.d)},
  editCours:d=>coursM(d.id),
  pae:(d,b)=>{const e=b.parentElement.dataset.e;modal.pres[e]=modal.pres[e]===d.s?undefined:d.s;if(!modal.pres[e])delete modal.pres[e];b.parentElement.querySelectorAll("button").forEach(x=>x.classList.toggle("on",modal.pres[e]===x.dataset.s));count()},
