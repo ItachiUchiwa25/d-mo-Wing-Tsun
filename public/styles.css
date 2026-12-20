@@ -117,3 +117,4 @@ dialog::backdrop{background:#0009}
 .hper{display:flex;gap:6px;align-items:center;justify-content:center}.hper button{min-height:40px;border-radius:99px;padding:0 18px}.hper button.on{background:var(--red);color:#fff;border-color:var(--red)}
 .hpct .pr i{background:var(--ok)}.hpct .pr.low i{background:var(--bad)}
 .apercu{position:sticky;top:0;z-index:50;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 16px;background:var(--gold,#c9a227);color:#1b1516;font-weight:600}.apercu button{min-height:40px}
+.verdict{margin:8px 0 12px;padding:12px 14px;border-radius:12px;border:2px solid;font-size:15px;line-height:1.4}.verdict b{font-size:17px}.verdict.ok{border-color:var(--ok);background:light-dark(#e7f6ec,#163020)}.verdict.no{border-color:var(--warn);background:light-dark(#fdf3e1,#33280f)}
