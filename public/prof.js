@@ -136,13 +136,13 @@ V.eleves=()=>{
   <input id="fq" type="search" placeholder="Rechercher un nom…" value="${esc(fq)}" aria-label="Rechercher">
   <select id="fg" aria-label="Grade"><option value="">Tous les grades</option>${[...Array(13).keys()].map(g=>`<option value="${g}" ${fg===String(g)?"selected":""}>${gname(g)}</option>`).join("")}</select>
   <select id="fs" aria-label="Statut"><option value="actifs">Actifs</option><option value="tous" ${fs==="tous"?"selected":""}>Tous</option><option value="inactifs" ${fs==="inactifs"?"selected":""}>Inactifs</option></select>
-  <button class="p" data-a="newEleve">+ Nouvel élève</button><button data-a="csvEleves">Export CSV</button></div>
+  <button class="p" data-a="newEleve">+ Nouvel élève</button><button data-a="bulkM">+ Plusieurs élèves</button><button data-a="csvEleves">Export CSV</button></div>
   <div id="elist">${eleveTable()}</div>`};
 function eleveTable(){
  const el=vals("eleves").filter(e=>(fs==="tous"||(fs==="actifs")===(e.actif!==false))&&(!fg||String(e.grade||0)===fg)&&(!fq||nom(e).toLowerCase().includes(fq.toLowerCase()))).sort((a,b)=>nom(a).localeCompare(nom(b)));
  if(!el.length)return `<p class="empty">Aucun élève${vals("eleves").length?" ne correspond aux filtres":" pour l'instant. Ajoutez le premier avec « + Nouvel élève »"}.</p>`;
  return `<table class="stack"><thead><tr><th>Élève</th><th>Grade</th><th>Progression vers le grade suivant</th><th>Assiduité 90 j</th><th>Cotisation</th><th>Dernière présence</th></tr></thead><tbody>
- ${el.map(e=>{const s=stat(e),c=cotis(e);return `<tr class="cl" data-a="fiche" data-id="${esc(e.id)}"><td><div class="who"><span class="av">${esc(ini(e))}</span><span><b>${esc(nom(e))}</b><br><span class="small mute">${esc(fLabel(e))}</span></span>${e.actif===false?' <span class="tag mute">inactif</span>':""}</div></td><td>${gname(e.grade||0)}</td><td><div class="pr"><i style="width:${s.pct}%"></i></div><span class="small">${s.h} / ${s.cible} h</span></td><td>${s.ass===null?"—":s.ass+"%"}</td><td><span class="tag ${c[1]}">${c[0]}</span></td><td>${esc(s.last?fds(s.last):"—")}</td></tr>`}).join("")}</tbody></table>`}
+ ${el.map(e=>{const s=stat(e),c=cotis(e);return `<tr class="cl" data-a="fiche" data-id="${esc(e.id)}"><td><div class="who"><span class="av">${esc(ini(e))}</span><span><b>${esc(nom(e))}</b><br><span class="small mute">${esc(fLabel(e))}</span>${!e.tel||!e.email||!e.adresse||!e.nom?' <span class="tag warn">fiche à compléter</span>':""}</span>${e.actif===false?' <span class="tag mute">inactif</span>':""}</div></td><td>${gname(e.grade||0)}</td><td><div class="pr"><i style="width:${s.pct}%"></i></div><span class="small">${s.h} / ${s.cible} h</span></td><td>${s.ass===null?"—":s.ass+"%"}</td><td><span class="tag ${c[1]}">${c[0]}</span></td><td>${esc(s.last?fds(s.last):"—")}</td></tr>`}).join("")}</tbody></table>`}
 
 V.cours=()=>{
  const all=vals("cours").sort((a,b)=>a.date<b.date?1:-1);
@@ -398,7 +398,15 @@ function exp(name,rows){const blob=new Blob(["\ufeff"+csv(rows)],{type:"text/csv
 /* ---------- Actions ---------- */
 const A={
  close:()=>closeM(),
- fiche:d=>fiche(d.id),newEleve:()=>fiche(null),ftab:d=>fiche(modal.id,d.t),
+ fiche:d=>fiche(d.id),newEleve:()=>fiche(null),
+ bulkM:()=>openM(`<form method="dialog">${head("Ajouter plusieurs élèves")}<div class="mb"><p class="small">Un élève par ligne : le prénom puis le nom. Le nom peut manquer, il sera complété plus tard.</p>
+  <label>Élèves<textarea id="b_list" rows="9" placeholder="Prénom Nom"></textarea></label><p class="small mute">Les fiches sont créées avec le grade Débutant et 2 cours par semaine. Ouvrez ensuite chaque fiche pour compléter le téléphone, l'adresse, l'e-mail, le grade et la formule.</p></div>
+  <div class="mf"><span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="p" data-a="bulkSave">Créer les fiches</button></div></form>`,{t:"bulk"}),
+ async bulkSave(){const l=fv("b_list").split(/[\n,;]+/).map(x=>x.replace(/["“”]/g,"").trim().replace(/\s+/g," ")).filter(Boolean);if(!l.length){toast("Écrivez au moins un nom");return}
+  const ex=new Set(vals("eleves").map(e=>nom(e).toLowerCase()));let n=0,skip=[];
+  for(const x of l){const [pr,...rest]=x.split(" ");const o={prenom:pr,nom:rest.join(" "),grade:0,inscription:today(),cotisation:"À jour",formule:"2",actif:true,heuresInitiales:0};
+   if(ex.has(nom(o).toLowerCase())){skip.push(x);continue}ex.add(nom(o).toLowerCase());await save("eleves",o);n++}
+  closeM();toast(`${n} fiche${n>1?"s":""} créée${n>1?"s":""}`+(skip.length?` · déjà là : ${skip.join(", ")}`:""))},ftab:d=>fiche(modal.id,d.t),
  async saveEleve(d){const miss=[["e_prenom","prénom"],["e_nom","nom"],["e_tel","téléphone"],["e_adr","adresse"],["e_email","e-mail"]].filter(([i])=>!fv(i)).map(x=>x[1]);
   if(miss.length){toast("À compléter : "+miss.join(", "));dlg.querySelector("#"+["e_prenom","e_nom","e_tel","e_adr","e_email"].find(i=>!fv(i)))?.focus();return}
   const o={...(d.id?S.eleves[d.id]:{}),prenom:fv("e_prenom"),nom:fv("e_nom"),tel:fv("e_tel"),email:fv("e_email"),naissance:fv("e_naiss"),grade:Number(fv("e_grade")),adresse:fv("e_adr"),urgence:fv("e_urg"),inscription:fv("e_ins"),dernierPassage:fv("e_dp"),cotisation:fv("e_cot"),cotisationEcheance:fv("e_cote"),assurance:fv("e_ass"),heuresInitiales:Number(fv("e_hi"))||0,medical:fv("e_med"),formule:fv("e_form")||"2",actif:$("e_act").checked};
