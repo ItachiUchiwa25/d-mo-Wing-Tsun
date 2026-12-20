@@ -33,7 +33,7 @@ export function startEleve(api, eleveId, uid) {
     ${me.objectif ? `<p class="note"><b>Mon prochain objectif :</b> ${esc(me.objectif)}</p>` : ""}
     ${last ? `<div class="card msgc ${last.lu ? "lu" : ""}" style="margin:14px 0"><p class="small mute" style="margin:0">${esc(fds(last.date))} · ${esc(last.type || "Message")} de Seb</p><p style="white-space:pre-wrap">${esc(last.texte)}</p><a href="#messages">Voir tous les messages</a></div>` : ""}
     <div class="cols"><div class="card"><h3>Thèmes travaillés</h3>${th.length ? th.map(([k, v]) => `<div class="row"><span>${esc(k)}</span><div class="pr g"><i style="width:${(v / tm) * 100}%"></i></div><em>${Number(v)} h</em></div>`).join("") : '<p class="mute small">Pas encore de cours enregistré.</p>'}</div>
-    <div class="card"><h3>Mes derniers cours</h3>${(s.historique || []).length ? `<ul class="list">${s.historique.map((h) => `<li>${esc(fds(h.date))} : <span class="${SC[h.s] || ""}">${SL[h.s] || ""}</span></li>`).join("")}</ul>` : '<p class="mute small">Aucun cours.</p>'}
+    <div class="card"><h3>Mes derniers cours</h3>${(s.historique || []).length ? `<ul class="list">${s.historique.map((h) => `<li>${esc(fds(h.date))} : <span class="${SC[h.s] || ""}">${SL[h.s] || ""}</span>${(h.t || []).length ? `<br><span class="small mute">${h.t.map(esc).join(", ")}</span>` : ""}</li>`).join("")}</ul>` : '<p class="mute small">Aucun cours.</p>'}
     <p class="small mute">Cours : ${esc(cfg.horaire || "lundi et jeudi, 20h00 – 22h00")}</p></div></div>`;
   };
   V.messages = () => {

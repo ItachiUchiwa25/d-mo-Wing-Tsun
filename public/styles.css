@@ -85,3 +85,6 @@ dialog::backdrop{background:#0009}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-size:13px}.stack td:empty{display:none}.row{grid-template-columns:minmax(0,7em) minmax(0,1fr) 3.5em}}
 [hidden]{display:none!important}
+.cols2{display:grid;gap:16px;align-items:start}.cols2>div{display:grid;gap:16px;align-content:start}
+@media(min-width:900px){.cols2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.card.mb{display:grid;gap:12px}
