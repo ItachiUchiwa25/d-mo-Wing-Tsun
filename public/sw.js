@@ -1,6 +1,6 @@
 // Service worker : garde l'appli disponible sans réseau et affiche les notifications reçues en arrière-plan.
-const VERSION = "wt-v2";
-const SHELL = ["/", "/index.html", "/styles.css", "/app.js", "/prof.js", "/eleve.js", "/firebase-config.js", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/logo-rond.png", "/icons/logo-complet.jpg"];
+const VERSION = "wt-v3";
+const SHELL = ["/", "/index.html", "/styles.css", "/app.js", "/prof.js", "/eleve.js", "/firebase-config.js", "/manifest.webmanifest", "/icons/logo-192.png", "/icons/logo-512.png", "/icons/logo-rond.png", "/icons/logo-complet.jpg"];
 
 importScripts("/firebase-config.js");
 importScripts("https://www.gstatic.com/firebasejs/13.5.1/firebase-app-compat.js", "https://www.gstatic.com/firebasejs/13.5.1/firebase-messaging-compat.js");
@@ -31,7 +31,7 @@ if (self.FIREBASE_CONFIG?.apiKey && !self.FIREBASE_CONFIG.apiKey.startsWith("A_R
   const messaging = firebase.messaging();
   messaging.onBackgroundMessage((p) => {
     const n = p.notification || {};
-    self.registration.showNotification(n.title || "Wing Tsun Loverval", { body: n.body || "", icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", data: { url: p.data?.url || "/" } });
+    self.registration.showNotification(n.title || "Wing Tsun Loverval", { body: n.body || "", icon: "/icons/logo-192.png", badge: "/icons/logo-192.png", data: { url: p.data?.url || "/" } });
   });
 }
 self.addEventListener("notificationclick", (e) => {
