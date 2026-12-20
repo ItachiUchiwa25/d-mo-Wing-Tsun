@@ -126,3 +126,4 @@ dialog::backdrop{background:#0009}
 .jauge.so s{--c:#e67e22}.jauge.sg s{--c:#1e8a44}.jauge.sr s{--c:#c0392b}
 .jl{margin:0 0 6px;font-size:14px}
 .pwbox{position:relative;display:block}.pwbox input{padding-right:54px}.pwbox .eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);min-height:40px;min-width:44px;padding:0;border:0;background:transparent;font-size:20px;cursor:pointer}
+#a_sw.x{font-size:14px;color:var(--mute);text-decoration:underline;min-height:36px}

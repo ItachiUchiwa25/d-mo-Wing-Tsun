@@ -78,12 +78,12 @@ function authScreen(tab = "in", msg = "") {
   $("nav").innerHTML = "";
   $("main").innerHTML = `<div class="auth"><form class="card" id="af">
     <h2>${tab === "in" ? "Connexion" : "Créer mon compte"}</h2>
-    <label>E-mail<input id="a_mail" type="email" autocomplete="email" required></label>
+    <label>E-mail<input id="a_mail" type="email" autocomplete="email" value="${esc(tab === "in" ? localStorage.getItem("wt-mail") || "" : "")}" required></label>
     <label>Mot de passe<span class="pwbox"><input id="a_pw" type="password" autocomplete="${tab === "in" ? "current-password" : "new-password"}" minlength="6" required><button type="button" id="a_eye" class="eye" aria-label="Afficher le mot de passe" aria-pressed="false">👁</button></span></label>
     ${tab === "up" ? `<label>Code d'accès donné par Seb<input id="a_code" autocomplete="off" placeholder="ABCD-EFGH" style="text-transform:uppercase"></label><p class="small mute" style="margin-top:-6px">Élève : entrez votre code. Professeur : laissez vide.</p>` : ""}
     <p class="err" id="a_err">${esc(msg)}</p>
     <button class="p">${tab === "in" ? "Se connecter" : "Créer mon compte"}</button>
-    <button type="button" id="a_sw">${tab === "in" ? "Première fois ? Créer mon compte" : "J'ai déjà un compte"}</button>
+    <button type="button" id="a_sw" class="${tab === "in" && localStorage.getItem("wt-mail") ? "x" : ""}">${tab === "in" ? "Première fois ? Créer mon compte" : "J'ai déjà un compte"}</button>
     ${tab === "in" ? `<button type="button" class="x" id="a_fg">Mot de passe oublié</button>` : ""}
   </form></div>`;
   $("a_sw").onclick = () => authScreen(tab === "in" ? "up" : "in", "");
@@ -98,6 +98,7 @@ function authScreen(tab = "in", msg = "") {
     const m = $("a_mail").value.trim(), p = $("a_pw").value;
     $("a_err").textContent = "";
     try {
+      localStorage.setItem("wt-mail", m);
       if (tab === "in") await signInWithEmailAndPassword(auth, m, p);
       else {
         pendingCode = ($("a_code")?.value || "").trim().toUpperCase();
