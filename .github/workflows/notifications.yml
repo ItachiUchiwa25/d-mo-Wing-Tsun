@@ -1,10 +1,10 @@
-# Notifications gratuites (sans forfait Blaze) : toutes les 10 minutes, GitHub lance scripts/notify.
-# Les messages arrivent donc sur le téléphone avec 5 à 20 minutes de délai. Les rappels sont créés une fois par jour, après 9h.
+# Filet de sécurité + rappels du matin : chaque heure, GitHub lance scripts/notify (les notifications instantanées passent par Cloudflare, voir notif-worker).
+# Les rappels sont créés une fois par jour, après 9h (heure de Bruxelles).
 # GitHub met en pause les tâches planifiées d'un dépôt sans activité pendant 60 jours : le job « garder-actif » se réactive lui-même chaque nuit.
 name: Notifications
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "7 * * * *"
   workflow_dispatch:
 permissions:
   contents: read

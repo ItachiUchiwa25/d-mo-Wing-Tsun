@@ -38,3 +38,8 @@ jobs:
         env:
           SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: printf '%s' "$SA" | npx -y wrangler@4 secret put SA
+      - name: Vérification
+        if: steps.ok.outputs.go == '1'
+        run: |
+          sleep 10
+          curl -s --max-time 30 "${{ vars.NOTIF_URL || 'https://wing-tsun-notif.daniel-dore1.workers.dev' }}/etat"; echo

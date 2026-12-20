@@ -10,5 +10,5 @@ self.FIREBASE_CONFIG = {
 };
 // Console Firebase > Paramètres du projet > Cloud Messaging > Certificats Web push > Paire de clés
 self.VAPID_KEY = "BC-5m17llNHuDx3dNqQi1AxqQJ6l3Dc7NFdIRR6y29ooEefArlwNQpppKuLRF8lI6oz10wLpgwfcKMjnBxLoDUY";
-// Adresse du service de notifications instantanées (Cloudflare). Vide = notifications par GitHub toutes les 10 minutes.
-self.NOTIF_URL = "";
+// Adresse du service de notifications instantanées (Cloudflare). Vide = notifications par GitHub seulement.
+self.NOTIF_URL = "https://wing-tsun-notif.daniel-dore1.workers.dev";

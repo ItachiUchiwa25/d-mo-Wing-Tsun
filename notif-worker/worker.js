@@ -112,6 +112,11 @@ export default {
   async fetch(req, env, ctx) {
     const cors = { "access-control-allow-origin": env.ORIGINE, "access-control-allow-methods": "POST", "access-control-max-age": "86400" };
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+    // GET /etat : vérification après mise en ligne (renvoie seulement des nombres).
+    if (req.method === "GET" && new URL(req.url).pathname === "/etat") {
+      try { const st = await traiter(env); return Response.json({ ok: true, ...st }); }
+      catch (e) { return Response.json({ ok: false, erreur: e.message }, { status: 500 }); }
+    }
     if (req.method !== "POST") return new Response("ok", { headers: cors });
     // Petit délai : laisse le temps au message d'arriver dans la base.
     ctx.waitUntil(new Promise((r) => setTimeout(r, 1500)).then(() => traiter(env)).catch((e) => console.error("Erreur :", e.message)));
