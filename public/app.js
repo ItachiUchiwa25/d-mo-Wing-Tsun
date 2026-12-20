@@ -221,7 +221,12 @@ onAuthStateChanged(auth, (user) => {
     if (started) { location.reload(); return; }
     started = u.role;
     $("tools").hidden = false;
-    isSupported().then((ok) => ok && onMessage(getMessaging(app), (p) => toast(p.notification?.title ? `${p.notification.title} : ${p.notification.body || ""}` : "Nouveau message"))).catch(() => {});
+    isSupported().then((ok) => ok && onMessage(getMessaging(app), (p) => {
+      const d = { ...(p.notification || {}), ...(p.data || {}) };
+      toast(d.title ? `${d.title} : ${d.body || ""}` : "Nouveau message");
+      // Appli ouverte : on montre aussi la notification du téléphone (écran de verrouillage, barre du haut).
+      navigator.serviceWorker?.ready.then((r) => r.showNotification(d.title || "Wing Tsun Loverval", { body: d.body || "", icon: "/icons/logo-192.png", badge: "/icons/badge-96.png", tag: d.tag || undefined, vibrate: [200, 100, 200], data: { url: d.url || "/" } })).catch(() => {});
+    })).catch(() => {});
     const apercu = u.role === "prof" ? sessionStorage.getItem("wt-apercu") : null;
     if (apercu) {
       // Aperçu de l'espace d'un élève par le prof : lecture seule, rien n'est enregistré.

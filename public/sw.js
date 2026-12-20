@@ -1,6 +1,6 @@
 // Service worker : garde l'appli disponible sans réseau et affiche les notifications reçues en arrière-plan.
-const VERSION = "wt-v4";
-const SHELL = ["/", "/index.html", "/styles.css", "/app.js", "/prof.js", "/eleve.js", "/firebase-config.js", "/manifest.webmanifest", "/icons/logo-192.png", "/icons/logo-512.png", "/icons/logo-rond.png", "/icons/logo-complet.jpg"];
+const VERSION = "wt-v5";
+const SHELL = ["/", "/index.html", "/styles.css", "/app.js", "/prof.js", "/eleve.js", "/firebase-config.js", "/manifest.webmanifest", "/icons/logo-192.png", "/icons/logo-512.png", "/icons/logo-rond.png", "/icons/logo-complet.jpg", "/icons/badge-96.png"];
 
 importScripts("/firebase-config.js");
 importScripts("https://www.gstatic.com/firebasejs/13.5.1/firebase-app-compat.js", "https://www.gstatic.com/firebasejs/13.5.1/firebase-messaging-compat.js");
@@ -30,9 +30,14 @@ self.addEventListener("fetch", (e) => {
 if (self.FIREBASE_CONFIG?.apiKey && !self.FIREBASE_CONFIG.apiKey.startsWith("A_REMPLIR")) {
   firebase.initializeApp(self.FIREBASE_CONFIG);
   const messaging = firebase.messaging();
+  // Les messages arrivent « sans affichage » : c'est nous qui montrons la notification, avec le logo du club et le texte.
   messaging.onBackgroundMessage((p) => {
-    const n = p.notification || {};
-    self.registration.showNotification(n.title || "Wing Tsun Loverval", { body: n.body || "", icon: "/icons/logo-192.png", badge: "/icons/logo-192.png", data: { url: p.data?.url || "/" } });
+    const d = { ...(p.notification || {}), ...(p.data || {}) };
+    return self.registration.showNotification(d.title || "Wing Tsun Loverval", {
+      body: d.body || "", icon: "/icons/logo-192.png", badge: "/icons/badge-96.png",
+      tag: d.tag || undefined, renotify: !!d.tag, vibrate: [200, 100, 200], timestamp: Date.now(),
+      data: { url: d.url || "/" },
+    });
   });
 }
 self.addEventListener("notificationclick", (e) => {

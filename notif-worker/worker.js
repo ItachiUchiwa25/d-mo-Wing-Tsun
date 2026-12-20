@@ -62,7 +62,8 @@ async function push(env, list, title, body, url, stats) {
   for (const { t, name } of list) {
     const r = await g(env, `https://fcm.googleapis.com/v1/projects/${env.PROJET}/messages:send`, {
       method: "POST",
-      body: JSON.stringify({ message: { token: t, notification: { title, body }, data: { url }, webpush: { fcm_options: { link: url } } } }),
+      // Message « data » seulement : l'appli affiche elle-même la notification (logo du club + texte). Urgence haute = réveille le téléphone.
+      body: JSON.stringify({ message: { token: t, data: { title, body, url, tag: `wt-${Date.now()}` }, webpush: { headers: { Urgency: "high", TTL: "86400" } } } }),
     });
     if (r.ok) { stats.sent++; continue; }
     stats.failed++;

@@ -27,7 +27,7 @@ async function tokensFor(q) {
 let sent = 0, failed = 0;
 async function push(list, title, body, url) {
   if (!list.length) return;
-  const res = await getMessaging().sendEach(list.map(({ t }) => ({ token: t, notification: { title, body }, data: { url }, webpush: { fcmOptions: { link: url } } })));
+  const res = await getMessaging().sendEach(list.map(({ t }) => ({ token: t, data: { title, body, url, tag: `wt-${Date.now()}` }, webpush: { headers: { Urgency: "high", TTL: "86400" } } })));
   sent += res.successCount; failed += res.failureCount;
   // Retire les jetons qui ne marchent plus (appli désinstallée, notifications coupées).
   await Promise.all(res.responses.map((r, i) => {
