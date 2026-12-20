@@ -93,6 +93,18 @@ function nextCourse(){const c=cfg(),d=new Date();const nowH=d.getHours();for(let
 
 /* ---------- Rendu ---------- */
 const V={};
+/* ---------- Appel rapide (téléphone) ---------- */
+let Q=null;
+function qInit(date){const c=cfg(),t=today();date=date||(c.jours.includes(dow(t))?t:nextCourse());const x=vals("cours").find(k=>k.date===date);Q={date,pres:{...(x?.presences||{})},id:x?.id||null}}
+V.appel=()=>{if(!Q)qInit();
+ const all=actifs().filter(e=>!e.inscription||e.inscription<=Q.date||Q.pres[e.id]),att=all.filter(e=>attendu(e,Q.date)>0),oth=all.filter(e=>!attendu(e,Q.date));
+ const v=Object.values(Q.pres),np=v.filter(x=>x==="P").length;
+ const row=e=>{const st=Q.pres[e.id];return `<div class="qrow ${st||""}" data-a="qtap" data-id="${esc(e.id)}"><span class="qchk">${st==="P"?"✓":st||""}</span><span class="qn"><b>${esc(nom(e))}</b><span class="small mute">${gname(e.grade||0)}${attendu(e,Q.date)===0.5?" · 1 cours au choix":""}</span></span><button type="button" class="qb E ${st==="E"?"on":""}" data-a="qset" data-id="${esc(e.id)}" data-s="E" aria-label="Excusé">E</button><button type="button" class="qb A ${st==="A"?"on":""}" data-a="qset" data-id="${esc(e.id)}" data-s="A" aria-label="Absent">A</button></div>`};
+ return `<div class="qhead"><h2 style="margin:0">Appel</h2><input id="q_date" type="date" value="${esc(Q.date)}" aria-label="Date du cours"></div>
+ <p class="small mute" style="margin:6px 0 10px">Touchez un nom : présent. E = excusé, A = absent. ${att.length} attendu${att.length>1?"s":""} ce ${JN[dow(Q.date)]}.</p>
+ <div class="qlist">${att.map(row).join("")||'<p class="empty">Aucun élève attendu ce jour.</p>'}</div>
+ ${oth.length?`<details class="qoth" ${oth.some(e=>Q.pres[e.id])?"open":""}><summary>+ Autres élèves (${oth.length})</summary><div class="qlist">${oth.map(row).join("")}</div></details>`:""}
+ <div class="qbar"><button type="button" data-a="qall">Tous présents</button><span class="qcnt"><b>${np}</b> présent${np>1?"s":""}</span><button type="button" class="p" data-a="qsave">Enregistrer</button></div>`};
 function render(){
  view=(location.hash.slice(1)||"accueil");if(!V[view])view="accueil";
  document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+view));
@@ -121,7 +133,7 @@ V.accueil=()=>{
  <div class="cols">
   <div class="card"><h3>Prochain cours</h3><p><b>${esc(fds(nc))}</b> · ${esc(cfg().horaire)}</p>
    ${(()=>{const sur=el.filter(e=>attendu(e,nc)===1),may=el.filter(e=>attendu(e,nc)===0.5);return `<p><b>${sur.length}</b> élève${sur.length>1?"s":""} attendu${sur.length>1?"s":""}${may.length?` + <b>${may.length}</b> qui peu${may.length>1?"vent":"t"} venir (1 cours au choix)`:""}</p>${sur.length||may.length?`<p class="small mute">${sur.map(e=>esc(nom(e))).join(", ")}${may.length?(sur.length?" · ":"")+"peut-être : "+may.map(e=>esc(nom(e))).join(", "):""}</p>`:""}`})()}
-   ${plan?`<p class="small">Séance préparée : ${Object.entries(plan.themes||{}).filter(([,v])=>v>0).map(([k,v])=>esc(k)+" "+v+" min").join(" · ")||"aucun thème"}</p><button data-a="editCours" data-id="${esc(plan.id)}">Ouvrir la séance</button>`:`<p class="mute small">Aucune séance préparée.</p><button data-a="prep" data-d="${nc}">Préparer ce cours</button>`}
+   ${plan?`<p class="small">Séance préparée : ${Object.entries(plan.themes||{}).filter(([,v])=>v>0).map(([k,v])=>esc(k)+" "+v+" min").join(" · ")||"aucun thème"}</p><button data-a="editCours" data-id="${esc(plan.id)}">Ouvrir la séance</button>`:`<p class="mute small">Aucune séance préparée.</p><div class="bar" style="margin:0"><button class="p" data-a="appel">Faire l'appel</button><button data-a="prep" data-d="${nc}">Préparer ce cours</button></div>`}
   </div>
   <div class="card"><h3>Prochain stage</h3>${stg?`<p><b>${esc(stg.titre)}</b><br>${esc(fd(stg.date))} · ${esc(stg.heure||"")}</p><div class="pr g"><i style="width:${Math.min(100,(stg.inscrits||[]).length/(Number(stg.places)||20)*100)}%"></i></div><p class="small">${(stg.inscrits||[]).length} / ${Number(stg.places)||20} inscrits</p><a href="#stages">Voir les stages</a>`:`<p class="mute">Aucun stage à venir.</p><a href="#stages">Créer un stage</a>`}</div>
   <div class="card"><h3>À surveiller</h3><ul class="list small">
@@ -433,7 +445,15 @@ const A={
  async csvEleves(){await exp("eleves.csv",[["Prénom","Nom","Grade","Téléphone","E-mail","Adresse","Naissance","Urgence","Inscription","Dernier passage","Cotisation","Assurance","Heures vers grade","Assiduité 90j","Actif"],...vals("eleves").map(e=>{const s=stat(e);return[e.prenom,e.nom,gname(e.grade||0),e.tel,e.email,e.adresse,e.naissance,e.urgence,e.inscription,e.dernierPassage,cotis(e)[0],e.assurance,s.h,s.ass??"",e.actif===false?"non":"oui"]})])},
  async csvPres(){const el=vals("eleves").sort((a,b)=>nom(a).localeCompare(nom(b)));const cf=coursFaits();await exp("presences.csv",[["Date","Séance",...el.map(nom)],...cf.map(c=>[c.date,c.titre||"Cours",...el.map(e=>c.presences?.[e.id]||"")])])},
  async csvMat(){await exp("materiel.csv",[["Article","Catégorie","Quantité","État","Emplacement","Prêté à","Prix"],...vals("materiel").map(m=>[m.nom,m.categorie,m.quantite,m.etat,m.emplacement,m.pretA&&S.eleves[m.pretA]?nom(S.eleves[m.pretA]):"",m.prix])])},
- appel:()=>{const t=today(),c=vals("cours").find(x=>x.date===t);coursM(c?.id,t)},
+ appel:()=>{qInit();if(location.hash==="#appel")render();else location.hash="appel"},
+ qtap:(d,b)=>{Q.pres[d.id]=Q.pres[d.id]==="P"?undefined:"P";if(!Q.pres[d.id])delete Q.pres[d.id];render()},
+ qset:(d)=>{Q.pres[d.id]=Q.pres[d.id]===d.s?undefined:d.s;if(!Q.pres[d.id])delete Q.pres[d.id];render()},
+ qall:()=>{actifs().filter(e=>attendu(e,Q.date)>0&&!Q.pres[e.id]).forEach(e=>Q.pres[e.id]="P");render()},
+ async qsave(){const att=actifs().filter(e=>(!e.inscription||e.inscription<=Q.date)&&attendu(e,Q.date)===1);const pres={...Q.pres};att.forEach(e=>{if(!pres[e.id])pres[e.id]="A"});
+  if(!Object.values(pres).some(x=>x==="P")){toast("Touchez au moins un élève présent");return}
+  const c=cfg(),x=Q.id&&S.cours[Q.id]||vals("cours").find(k=>k.date===Q.date);
+  const o={...(x||{titre:"Cours collectif",duree:c.duree,themes:Object.fromEntries(CATS.map(k=>[k,0])),techniques:[]}),date:Q.date,presences:pres};o.statut=Q.date<=today()?"fait":"prévu";if(x)o.id=x.id;
+  await save("cours",o);const n=Object.values(pres).filter(v=>v==="P").length;Q=null;toast(`Appel enregistré : ${n} présent${n>1?"s":""}`);location.hash="accueil"},
  prep:d=>{const c=vals("cours").find(x=>x.date===d.d);coursM(c?.id,d.d)},
  editCours:d=>coursM(d.id),
  pae:(d,b)=>{const e=b.parentElement.dataset.e;modal.pres[e]=modal.pres[e]===d.s?undefined:d.s;if(!modal.pres[e])delete modal.pres[e];b.parentElement.querySelectorAll("button").forEach(x=>x.classList.toggle("on",modal.pres[e]===x.dataset.s));count()},
@@ -488,6 +508,7 @@ document.addEventListener("input",ev=>{const t=ev.target;if(t.dataset.pnote&&P.p
  if(t.id==="fq"){fq=t.value;$("elist").innerHTML=eleveTable()}});
 document.addEventListener("change",ev=>{const t=ev.target;
  if(t.id==="p_date"&&t.value){P.date=t.value}
+ if(t.id==="q_date"&&t.value){qInit(t.value);render()}
  if(t.id==="p_nb"){P.nb=Math.max(1,Math.min(15,Number(t.value)||6));P.sel=tdraw(capG(grpMin()),P.nb);P.per=null;render()}
  if(t.dataset.ps){P.sel=t.checked?[...P.sel,t.value]:P.sel.filter(x=>x!==t.value);P.per=null;render()}
  if(t.dataset.pe){const p=P.per[t.dataset.pe];p.t=t.checked?[...p.t,t.value]:p.t.filter(x=>x!==t.value);P.open=t.dataset.pe;render()}
