@@ -1,0 +1,123 @@
+// Envoie tout de suite les notifications des nouveaux messages.
+// Appelé par l'appli (POST, sans aucune donnée) juste après l'envoi d'un message.
+// Il ne fait confiance à rien venant de l'appel : il relit lui-même la base et ne traite que les messages pas encore notifiés.
+// Le dépôt est public : aucun nom, texte ou e-mail n'est écrit dans les journaux.
+
+const FS = (env) => `https://firestore.googleapis.com/v1/projects/${env.PROJET}/databases/(default)/documents`;
+let jeton = null, jetonFin = 0;
+
+const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const b64urlTxt = (s) => b64url(new TextEncoder().encode(s));
+
+async function accessToken(env) {
+  if (jeton && Date.now() < jetonFin) return jeton;
+  const sa = JSON.parse(env.SA);
+  const pem = sa.private_key.replace(/-----[^-]+-----|\s/g, "");
+  const der = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64urlTxt(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const body = b64urlTxt(JSON.stringify({
+    iss: sa.client_email, aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600,
+    scope: "https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging",
+  }));
+  const sig = b64url(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(`${head}.${body}`)));
+  const r = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${head}.${body}.${sig}`,
+  });
+  if (!r.ok) throw new Error(`jeton Google ${r.status}`);
+  const j = await r.json();
+  jeton = j.access_token; jetonFin = Date.now() + (j.expires_in - 120) * 1000;
+  return jeton;
+}
+
+// Valeurs Firestore (REST) -> JS
+const val = (v) => v == null ? undefined
+  : "stringValue" in v ? v.stringValue : "booleanValue" in v ? v.booleanValue
+  : "integerValue" in v ? Number(v.integerValue) : "doubleValue" in v ? v.doubleValue
+  : "arrayValue" in v ? (v.arrayValue.values || []).map(val)
+  : "mapValue" in v ? obj(v.mapValue.fields) : null;
+const obj = (f = {}) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, val(v)]));
+
+async function g(env, path, opt = {}) {
+  const r = await fetch(path.startsWith("http") ? path : `${FS(env)}${path}`, {
+    ...opt, headers: { authorization: `Bearer ${await accessToken(env)}`, "content-type": "application/json" },
+  });
+  return r;
+}
+async function query(env, sq) {
+  const r = await g(env, ":runQuery", { method: "POST", body: JSON.stringify({ structuredQuery: sq }) });
+  if (!r.ok) throw new Error(`requête ${r.status}`);
+  return (await r.json()).filter((x) => x.document).map((x) => x.document);
+}
+const eq = (field, v) => ({ fieldFilter: { field: { fieldPath: field }, op: "EQUAL", value: { stringValue: v } } });
+
+async function tokensFor(env, where) {
+  const docs = await query(env, { from: [{ collectionId: "users" }], where });
+  return docs.flatMap((d) => (obj(d.fields).fcmTokens || []).map((t) => ({ t, name: d.name })));
+}
+
+async function push(env, list, title, body, url, stats) {
+  for (const { t, name } of list) {
+    const r = await g(env, `https://fcm.googleapis.com/v1/projects/${env.PROJET}/messages:send`, {
+      method: "POST",
+      body: JSON.stringify({ message: { token: t, notification: { title, body }, data: { url }, webpush: { fcm_options: { link: url } } } }),
+    });
+    if (r.ok) { stats.sent++; continue; }
+    stats.failed++;
+    const err = await r.text();
+    // Jeton qui ne marche plus (appli désinstallée, notifications coupées) : on le retire.
+    if (r.status === 404 || err.includes("UNREGISTERED") || err.includes("INVALID_ARGUMENT")) {
+      await g(env, ":commit", {
+        method: "POST",
+        body: JSON.stringify({ writes: [{ transform: { document: name, fieldTransforms: [{ fieldPath: "fcmTokens", removeAllFromArray: { values: [{ stringValue: t }] } }] } }] }),
+      });
+    }
+  }
+}
+
+async function traiter(env) {
+  const stats = { msg: 0, sent: 0, failed: 0 };
+  const depuis = new Date(Date.now() - 24 * 3600e3).toISOString();
+  const docs = await query(env, {
+    from: [{ collectionId: "messages" }],
+    where: { fieldFilter: { field: { fieldPath: "cree" }, op: "GREATER_THAN_OR_EQUAL", value: { stringValue: depuis } } },
+  });
+  for (const d of docs) {
+    const m = obj(d.fields);
+    if (m.notifie) continue;
+    // On marque d'abord « notifié », seulement si personne ne l'a fait entre-temps : jamais de double notification.
+    const ok = await g(env, ":commit", {
+      method: "POST",
+      body: JSON.stringify({ writes: [{ update: { name: d.name, fields: { notifie: { booleanValue: true } } }, updateMask: { fieldPaths: ["notifie"] }, currentDocument: { updateTime: d.updateTime } }] }),
+    });
+    if (!ok.ok) continue;
+    stats.msg++;
+    const court = (m.texte || "").slice(0, 140);
+    if (m.de === "eleve") {
+      const r = await g(env, `/eleves/${encodeURIComponent(m.eleveId || "x")}`);
+      const e = r.ok ? obj((await r.json()).fields) : {};
+      await push(env, await tokensFor(env, eq("role", "prof")), `Demande de ${e.prenom || "un élève"}`, court, "/#accueil", stats);
+    } else if (m.eleveId) {
+      const titre = m.de === "systeme" ? m.type || "Rappel" : `${m.type || "Message"} de Seb`;
+      await push(env, await tokensFor(env, eq("eleveId", m.eleveId)), titre, court, "/#messages", stats);
+    }
+  }
+  console.log(`messages traités : ${stats.msg} · notifications envoyées : ${stats.sent} · échecs : ${stats.failed}`);
+  return stats;
+}
+
+export default {
+  async fetch(req, env, ctx) {
+    const cors = { "access-control-allow-origin": env.ORIGINE, "access-control-allow-methods": "POST", "access-control-max-age": "86400" };
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+    if (req.method !== "POST") return new Response("ok", { headers: cors });
+    // Petit délai : laisse le temps au message d'arriver dans la base.
+    ctx.waitUntil(new Promise((r) => setTimeout(r, 1500)).then(() => traiter(env)).catch((e) => console.error("Erreur :", e.message)));
+    return new Response(null, { status: 202, headers: cors });
+  },
+  async scheduled(_ev, env, ctx) {
+    ctx.waitUntil(traiter(env).catch((e) => console.error("Erreur :", e.message)));
+  },
+};

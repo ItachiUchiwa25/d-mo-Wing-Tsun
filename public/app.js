@@ -53,11 +53,13 @@ addEventListener("offline", off);
 off();
 
 const fail = (e) => { console.error(e); toast(e?.code === "permission-denied" ? "Action non autorisée" : "Erreur d'enregistrement"); };
+// Prévient le service de notifications (Cloudflare) qu'un message vient d'arriver dans la base. Aucune donnée n'est envoyée.
+const pingNotif = () => { if (self.NOTIF_URL) fetch(self.NOTIF_URL, { method: "POST", keepalive: true }).catch(() => {}); };
 const api = {
   db, toast, esc,
   set: (col, id, data) => setDoc(doc(db, col, id), data).catch(fail),
   update: (col, id, data) => updateDoc(doc(db, col, id), data).catch(fail),
-  add: (col, data) => { const r = doc(collection(db, col)); setDoc(r, data).catch(fail); return r.id; },
+  add: (col, data) => { const r = doc(collection(db, col)); setDoc(r, data).then(() => col === "messages" && pingNotif()).catch(fail); return r.id; },
   del: (col, id) => deleteDoc(doc(db, col, id)).catch(fail),
   watch: (col, cb, q) => onSnapshot(q || collection(db, col), { includeMetadataChanges: true }, (snap) => {
     const o = {};

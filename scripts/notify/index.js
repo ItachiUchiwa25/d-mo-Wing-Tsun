@@ -76,6 +76,8 @@ async function messages() {
   for (const d of snap.docs) {
     const m = d.data();
     if (m.notifie) continue;
+    // On marque d'abord « notifié », seulement si personne (le service Cloudflare) ne l'a fait entre-temps.
+    try { await d.ref.update({ notifie: true }, { lastUpdateTime: d.updateTime }); } catch { continue; }
     const court = (m.texte || "").slice(0, 140);
     if (m.de === "eleve") {
       const e = (await db.doc(`eleves/${m.eleveId}`).get()).data() || {};
@@ -84,7 +86,6 @@ async function messages() {
       const titre = m.de === "systeme" ? m.type || "Rappel" : `${m.type || "Message"} de Seb`;
       await push(await tokensFor(db.collection("users").where("eleveId", "==", m.eleveId)), titre, court, "/#messages");
     }
-    await d.ref.update({ notifie: true });
     n++;
   }
   return n;

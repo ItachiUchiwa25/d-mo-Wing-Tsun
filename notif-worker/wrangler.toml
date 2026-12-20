@@ -1,0 +1,15 @@
+# Petit service Cloudflare (gratuit, sans carte) qui envoie les notifications tout de suite.
+# L'appli le prévient à chaque nouveau message ; il lit la base Firebase et envoie la notification.
+# La clé Firebase (secret SA) est copiée depuis GitHub au déploiement : elle n'est jamais dans le code.
+name = "wing-tsun-notif"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+PROJET = "wing-tsun-loverval"
+ORIGINE = "https://wing-tsun-loverval.web.app"
+
+# Filet de sécurité : toutes les 2 minutes (message envoyé hors ligne, par exemple).
+[triggers]
+crons = ["*/2 * * * *"]
