@@ -236,6 +236,8 @@ V.stages=()=>{
  ${st.length?`<div class="grid">${st.map(s=>{const n=(s.inscrits||[]).length,past=s.date<today();const r=[30,7,1].map(j=>[j,addDays(s.date,-j)]);
   return `<div class="card"><h3>${esc(s.titre)}</h3><p>${esc(fd(s.date))} · ${esc(s.heure||"")}<br><span class="small mute">${[s.lieu||cfg().adresse,s.prix?"stage "+s.prix+" €":"",s.prixPassage?"passage de grade "+s.prixPassage+" €":""].filter(Boolean).map(esc).join(" · ")}</span></p>
   <p class="small"><b>${n}</b> inscrit${n>1?"s":""} · ${Number(s.heures)||Number(cfg().heuresStage)||5} h comptées pour le grade</p>
+  ${past?"":(()=>{const add=Number(s.heures)||Number(cfg().heuresStage)||5,r=(s.inscrits||[]).map(id=>S.eleves[id]).filter(e=>{if(!e)return false;const t=stat(e);return t.h<t.cible&&t.h+add>=t.cible});return r.length?`<p class="small ok">Avec ce stage, ${r.map(e=>esc(nom(e))).join(", ")} atteindr${r.length>1?"ont leurs":"a ses"} heures pour le grade suivant.</p>`:""})()}
+  <p class="small mute">Les heures comptent pour les élèves présents le jour du stage (à cocher dans « Inscriptions &amp; détails » ; par défaut, les inscrits).</p>
   ${past?'<p class="tag mute">terminé</p>':`<p class="small">Rappels : ${r.map(([j,d])=>`<span class="${d<today()?"mute":""}">J-${j} (${esc(fds(d))})</span>`).join(" · ")} ${s.rappels===false?'<span class="tag bad">désactivés</span>':""}</p>`}
   <div class="bar" style="margin:0"><button class="s" data-a="editStage" data-id="${esc(s.id)}">Inscriptions &amp; détails</button>${past?"":`<button class="s" data-a="rappel" data-id="${esc(s.id)}">Copier le rappel</button>`}</div></div>`}).join("")}</div>`:'<p class="empty">Aucun stage. Créez le premier.</p>'}`};
 
