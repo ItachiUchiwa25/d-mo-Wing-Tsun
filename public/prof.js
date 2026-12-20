@@ -67,9 +67,10 @@ function stat(e,days=90){
  const th={};cf.forEach(x=>{if(x.presences?.[e.id]==="P")Object.entries(x.themes||{}).forEach(([k,v])=>th[k]=(th[k]||0)+Number(v||0))});
  return{h:Math.round(h*10)/10,hs,cible,pct:Math.min(100,Math.round(h/cible*100)),ass,p,ex,n:per.length,hist,last:last?.date,th}}
 function cotis(e){
- if(e.cotisation==="En attente")return["En attente","warn"];
- if(e.cotisationEcheance&&e.cotisationEcheance<today())return["Expirée","bad"];
- if(e.cotisationEcheance&&addDays(today(),payWin(e))>=e.cotisationEcheance)return["Expire bientôt","warn"];
+ /* statut calculé uniquement à partir de la date de validité */
+ if(!e.cotisationEcheance)return["Date à remplir","mute"];
+ if(e.cotisationEcheance<today())return["En retard","bad"];
+ if(addDays(today(),payWin(e))>=e.cotisationEcheance)return["Bientôt à payer","warn"];
  return["À jour","ok"]}
 function assur(e){if(!e.assurance)return["—","mute"];return e.assurance<today()?["Expirée","bad"]:addDays(today(),30)>=e.assurance?["Expire bientôt","warn"]:["Valide","ok"]}
 const SL={P:"Présent",E:"Excusé",A:"Absent"},SC={P:"ok",E:"warn",A:"bad"};
@@ -103,7 +104,7 @@ addEventListener("hashchange",render);
 V.accueil=()=>{
  const el=actifs(),st=el.map(e=>[e,stat(e,30)]);
  const assV=st.filter(([,s])=>s.ass!==null);const ass=assV.length?Math.round(assV.reduce((a,[,s])=>a+s.ass,0)/assV.length):null;
- const pend=el.filter(e=>cotis(e)[1]!=="ok"),ready=st.filter(([e,s])=>s.pct>=100||e.pretPassage);
+ const pend=el.filter(e=>["warn","bad"].includes(cotis(e)[1])),ready=st.filter(([e,s])=>s.pct>=100||e.pretPassage);
  const nc=nextCourse(),stg=vals("stages").filter(s=>s.date>=today()).sort((a,b)=>a.date<b.date?-1:1)[0];
  const prets=vals("materiel").filter(m=>m.pretA&&S.eleves[m.pretA]);
  const low=vals("materiel").filter(m=>Number(m.seuil)>0&&Number(m.quantite)<=Number(m.seuil));
@@ -231,8 +232,7 @@ V.stages=()=>{
 function dues(){const r=[],t=today(),lim=addDays(t,30);
  actifs().forEach(e=>{
   if(e.assurance&&e.assurance<=lim)r.push({e,k:"assurance",d:e.assurance,late:e.assurance<t});
-  if(e.cotisation==="En attente")r.push({e,k:"cotisation",d:e.cotisationEcheance||"",late:true,att:true});
-  else if(e.cotisationEcheance&&e.cotisationEcheance<=addDays(t,payWin(e)))r.push({e,k:"cotisation",d:e.cotisationEcheance,late:e.cotisationEcheance<t})});
+  if(e.cotisationEcheance&&e.cotisationEcheance<=addDays(t,payWin(e)))r.push({e,k:"cotisation",d:e.cotisationEcheance,late:e.cotisationEcheance<t})});
  return r.sort((a,b)=>(a.d||"")<(b.d||"")?-1:1)}
 function rmsg(x){const n=x.e.prenom||nom(x.e),club=cfg().nom;
  if(x.k==="assurance")return x.late?`Bonjour ${n}, ton assurance pour le ${club} a expiré le ${fd(x.d)}. Merci de la renouveler avant le prochain cours pour pouvoir continuer à t'entraîner. À bientôt ! Seb`:`Bonjour ${n}, petit rappel : ton assurance pour le ${club} arrive à échéance le ${fd(x.d)}. Pense à la renouveler d'ici là pour continuer à t'entraîner sans interruption. Merci ! Seb`;
@@ -296,7 +296,7 @@ const head=t=>`<div class="mh"><h3>${t}</h3><button type="button" class="x" data
 const fv=id=>dlg.querySelector("#"+id)?.value?.trim()??"";
 
 function fiche(id,tab="infos"){
- const e=id?S.eleves[id]:{actif:true,grade:0,inscription:today(),cotisation:"À jour"};if(!e)return;
+ const e=id?S.eleves[id]:{actif:true,grade:0,inscription:today()};if(!e)return;
  const tabs=id?`<div class="tabs">${[["infos","Fiche"],["suivi","Suivi"],["msg","Messages"],["tech","Techniques"],["grade","Grades"]].map(([k,l])=>`<button type="button" class="${tab===k?"on":""}" data-a="ftab" data-t="${k}">${l}</button>`).join("")}</div>`:"";
  let body="",foot="";
  if(tab==="infos"){
@@ -306,7 +306,7 @@ function fiche(id,tab="infos"){
   <label>Adresse *<input id="e_adr" value="${esc(e.adresse)}"></label>
   <label>Contact d'urgence (nom et téléphone)<input id="e_urg" value="${esc(e.urgence)}"></label>
   <div class="f2"><label>Date d'inscription<input id="e_ins" type="date" value="${esc(e.inscription)}"></label><label>Dernier passage de grade<input id="e_dp" type="date" value="${esc(e.dernierPassage)}"></label>
-  <label>Paiement de la cotisation<select id="e_pay"><option value="">Non précisé</option>${Object.entries(PAY).map(([k,[l]])=>`<option value="${k}" ${e.paiement===k?"selected":""}>${l}</option>`).join("")}</select></label><label>Cotisation<select id="e_cot">${["À jour","En attente"].map(x=>`<option ${e.cotisation===x?"selected":""}>${x}</option>`).join("")}</select></label><label>Cotisation valable jusqu'au<input id="e_cote" type="date" value="${esc(e.cotisationEcheance)}"></label>
+  <label>Paiement de la cotisation<select id="e_pay"><option value="">Non précisé</option>${Object.entries(PAY).map(([k,[l]])=>`<option value="${k}" ${e.paiement===k?"selected":""}>${l}</option>`).join("")}</select></label><div><span class="small">Statut de la cotisation</span><br><span class="tag ${cotis(e)[1]}" style="margin-top:8px;display:inline-block">${cotis(e)[0]}</span><br><span class="small mute">Calculé selon la date de validité.</span></div><label>Cotisation valable jusqu'au<input id="e_cote" type="date" value="${esc(e.cotisationEcheance)}"></label>
   <label>Assurance valable jusqu'au<input id="e_ass" type="date" value="${esc(e.assurance)}"></label><label>Heures depuis le dernier grade (avant l'appli)<input id="e_hi" type="number" min="0" step="0.5" value="${Number(e.heuresInitiales)||0}"></label></div>
   <label>Infos médicales / blessures<textarea id="e_med">${esc(e.medical)}</textarea></label>
   ${id&&e.code?`<p class="note small">Code d'accès de l'élève : <b style="font-size:18px;letter-spacing:1px">${esc(e.code)}</b><br>L'élève installe l'application, crée son compte avec son e-mail et entre ce code.</p>`:""}
@@ -410,19 +410,19 @@ function exp(name,rows){const blob=new Blob(["\ufeff"+csv(rows)],{type:"text/csv
 const A={
  close:()=>closeM(),
  async payOk(d){const e=S.eleves[d.id],m=PAY[e?.paiement];if(!m)return;const t=today(),base=e.cotisationEcheance&&e.cotisationEcheance>=addDays(t,-31)?e.cotisationEcheance:t,jusqu=addMonths(base,m[1]);
-  await save("eleves",{...e,cotisation:"À jour",cotisationEcheance:jusqu,paiements:[...(e.paiements||[]).slice(-23),{le:t,jusqu}]});toast(`${nom(e)} : cotisation payée jusqu'au ${fd(jusqu)}`)},
+  await save("eleves",{...e,cotisationEcheance:jusqu,paiements:[...(e.paiements||[]).slice(-23),{le:t,jusqu}]});toast(`${nom(e)} : cotisation payée jusqu'au ${fd(jusqu)}`)},
  fiche:d=>fiche(d.id),newEleve:()=>fiche(null),
  bulkM:()=>openM(`<form method="dialog">${head("Ajouter plusieurs élèves")}<div class="mb"><p class="small">Un élève par ligne : le prénom puis le nom. Le nom peut manquer, il sera complété plus tard.</p>
   <label>Élèves<textarea id="b_list" rows="9" placeholder="Prénom Nom"></textarea></label><p class="small mute">Les fiches sont créées avec le grade Débutant et 2 cours par semaine. Ouvrez ensuite chaque fiche pour compléter le téléphone, l'adresse, l'e-mail, le grade et la formule.</p></div>
   <div class="mf"><span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="p" data-a="bulkSave">Créer les fiches</button></div></form>`,{t:"bulk"}),
  async bulkSave(){const l=fv("b_list").split(/[\n,;]+/).map(x=>x.replace(/["“”]/g,"").trim().replace(/\s+/g," ")).filter(Boolean);if(!l.length){toast("Écrivez au moins un nom");return}
   const ex=new Set(vals("eleves").map(e=>nom(e).toLowerCase()));let n=0,skip=[];
-  for(const x of l){const [pr,...rest]=x.split(" ");const o={prenom:pr,nom:rest.join(" "),grade:0,inscription:today(),cotisation:"À jour",formule:"2",actif:true,heuresInitiales:0};
+  for(const x of l){const [pr,...rest]=x.split(" ");const o={prenom:pr,nom:rest.join(" "),grade:0,inscription:today(),formule:"2",actif:true,heuresInitiales:0};
    if(ex.has(nom(o).toLowerCase())){skip.push(x);continue}ex.add(nom(o).toLowerCase());await save("eleves",o);n++}
   closeM();toast(`${n} fiche${n>1?"s":""} créée${n>1?"s":""}`+(skip.length?` · déjà là : ${skip.join(", ")}`:""))},ftab:d=>fiche(modal.id,d.t),
  async saveEleve(d){const miss=[["e_prenom","prénom"],["e_nom","nom"],["e_tel","téléphone"],["e_adr","adresse"],["e_email","e-mail"]].filter(([i])=>!fv(i)).map(x=>x[1]);
   if(miss.length){toast("À compléter : "+miss.join(", "));dlg.querySelector("#"+["e_prenom","e_nom","e_tel","e_adr","e_email"].find(i=>!fv(i)))?.focus();return}
-  const o={...(d.id?S.eleves[d.id]:{}),prenom:fv("e_prenom"),nom:fv("e_nom"),tel:fv("e_tel"),email:fv("e_email"),naissance:fv("e_naiss"),grade:Number(fv("e_grade")),adresse:fv("e_adr"),urgence:fv("e_urg"),inscription:fv("e_ins"),dernierPassage:fv("e_dp"),cotisation:fv("e_cot"),cotisationEcheance:fv("e_cote"),assurance:fv("e_ass"),heuresInitiales:Number(fv("e_hi"))||0,medical:fv("e_med"),formule:fv("e_form")||"2",paiement:fv("e_pay"),actif:$("e_act").checked};
+  const o={...(d.id?S.eleves[d.id]:{}),prenom:fv("e_prenom"),nom:fv("e_nom"),tel:fv("e_tel"),email:fv("e_email"),naissance:fv("e_naiss"),grade:Number(fv("e_grade")),adresse:fv("e_adr"),urgence:fv("e_urg"),inscription:fv("e_ins"),dernierPassage:fv("e_dp"),cotisationEcheance:fv("e_cote"),assurance:fv("e_ass"),heuresInitiales:Number(fv("e_hi"))||0,medical:fv("e_med"),formule:fv("e_form")||"2",paiement:fv("e_pay"),actif:$("e_act").checked};
   if(d.id)o.id=d.id;const id=await save("eleves",o);toast("Fiche enregistrée");d.id?closeM():fiche(id)},
  async saveSuivi(d){await save("eleves",{...S.eleves[d.id],souhait:fv("e_souhait"),notes:fv("e_notes"),objectif:fv("e_obj"),pretPassage:$("e_pret").checked});toast("Suivi enregistré")},
  tgl:(d,b)=>{const s=new Set(modal.acq);s.has(d.id)?s.delete(d.id):s.add(d.id);modal.acq=[...s];b.classList.toggle("on")},
