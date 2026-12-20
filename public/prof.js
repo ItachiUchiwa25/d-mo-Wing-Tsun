@@ -2,7 +2,7 @@
 export function startProf(api){
 
 const CATS=["Formes","Chi Sao","Mouvements de bras","Déplacements","Défenses","Sparring","Jambes et armes"];
-const COLS=["eleves","notes","techniques","materiel","cours","stages","config","messages","demandes"];let NOTES={};
+const COLS=["eleves","notes","techniques","materiel","cours","stages","config","messages","demandes","inscriptions"];let NOTES={};
 const DEF_CFG={nom:"Wing Tsun Loverval",adresse:"",horaire:"Lundi et jeudi, 20h00 – 22h00",jours:[1,4],duree:120,heures:{0:90,1:90,2:90,3:90,4:90,5:90,6:90,7:90,8:90,9:90,10:90,11:90,12:90},prixStage:45,prixPassage:15,heuresStage:5};
 const S={};COLS.forEach(c=>S[c]={});
 let loaded=new Set(),view="accueil";
@@ -54,8 +54,9 @@ function stat(e,days=90){
  const cf=coursFaits(),c=cfg();
  const since=e.dernierPassage||e.inscription||"0000";
  let h=Number(e.heuresInitiales)||0;
- cf.forEach(x=>{if(x.date>since&&x.presences?.[e.id]==="P")h+=(Number(x.duree)||120)/60});
- let hs=0;vals("stages").forEach(x=>{if(x.date>since&&x.date<=today()&&(x.presents||[]).includes(e.id))hs+=Number(x.heures)||Number(c.heuresStage)||5});h+=hs;
+ const after=d=>e.dernierPassage?d>e.dernierPassage:d>=(e.inscription||"0000"); // le jour de l'inscription compte, pas celui du passage
+ cf.forEach(x=>{if(after(x.date)&&x.presences?.[e.id]==="P")h+=(Number(x.duree)||120)/60});
+ let hs=0;vals("stages").forEach(x=>{if(after(x.date)&&x.date<=today()&&(x.presents||[]).includes(e.id))hs+=Number(x.heures)||Number(c.heuresStage)||5});h+=hs;
  const cible=Number(c.heures[(e.grade||0)])||90;
  const from=addDays(today(),-days),ins=e.inscription||"0000";
  const f=e.formule||"2",all=cf.filter(x=>x.date>=from&&x.date>=ins),per=f[0]==="j"?all.filter(x=>dow(x.date)===Number(f.slice(1))):all;
@@ -138,6 +139,7 @@ V.accueil=()=>{
   <p class="small mute" style="margin-bottom:0">% calculé sur les cours où l'élève est attendu (1 ou 2 cours par semaine). Les plus bas en haut.</p></section>
  <section class="card hcard"><h3>Techniques · ${lbl}</h3>
   ${!vals("techniques").length?'<p class="small mute">Aucune technique enregistrée.</p>':!ts.used?`<p class="small mute">Pas encore de techniques notées dans les cours de la période (${ts.n} cours). Elles se remplissent quand Seb note les techniques d'un cours.</p>`:`<div class="f2"><div><h4>Les plus vues</h4>${tl(ts.plus,"ok")}</div><div><h4>Les moins vues</h4>${tl(ts.moins,"warn")}</div></div>`}</section>
+ ${vals("inscriptions").length?`<a href="#eleves" class="card hcard al" style="color:inherit;text-decoration:none"><b>${vals("inscriptions").length}</b> nouvelle${vals("inscriptions").length>1?"s":""} inscription${vals("inscriptions").length>1?"s":""} à activer</a>`:""}
  ${vals("demandes").length?`<a href="#reglages" class="card hcard al" style="color:inherit;text-decoration:none"><b>${vals("demandes").length}</b> demande d'accès professeur à accepter</a>`:""}
  ${nd?`<a href="#rappels" class="card hcard al" style="color:inherit;text-decoration:none"><b>${nd}</b> rappel${nd>1?"s":""} cotisation / assurance à envoyer</a>`:""}
  </div>`};
@@ -149,7 +151,12 @@ V.eleves=()=>{
   <select id="fg" aria-label="Grade"><option value="">Tous les grades</option>${[...Array(13).keys()].map(g=>`<option value="${g}" ${fg===String(g)?"selected":""}>${gname(g)}</option>`).join("")}</select>
   <select id="fs" aria-label="Statut"><option value="actifs">Actifs</option><option value="tous" ${fs==="tous"?"selected":""}>Tous</option><option value="inactifs" ${fs==="inactifs"?"selected":""}>Inactifs</option></select>
   <button class="p" data-a="newEleve">+ Nouvel élève</button><button data-a="bulkM">+ Plusieurs élèves</button><button data-a="csvEleves">Export CSV</button></div>
-  <div id="elist">${eleveTable()}</div>`};
+  ${inscrBox()}<div id="elist">${eleveTable()}</div>`};
+function inscrBox(){const l=vals("inscriptions").sort((a,b)=>(a.cree||"")<(b.cree||"")?-1:1);if(!l.length)return "";
+ return `<div class="card mb" style="border:2px solid var(--warn);margin-bottom:16px"><h3>Nouvelles inscriptions à activer</h3><p class="small mute">L'élève a rempli sa fiche lui-même. Une fois activée, ses heures commencent à compter à partir d'aujourd'hui.</p>
+ ${l.map(q=>`<div style="border-top:1px solid var(--line);padding:10px 0"><b>${esc((q.prenom||"")+" "+(q.nom||""))}</b> <span class="small mute">· envoyée le ${esc(fds((q.cree||"").slice(0,10)))}</span><br>
+  <span class="small">${esc(q.tel||"")} · ${esc(q.email||"")}<br>${esc(q.adresse||"")}<br>${esc(fLabel(q))} · paiement ${esc(payL(q).toLowerCase())}${q.medical?`<br>Médical : ${esc(q.medical)}`:""}</span>
+  <div class="bar" style="margin:8px 0 0"><button class="p s" data-a="iOk" data-id="${esc(q.id)}">Activer la fiche</button><button class="s" data-a="iNo" data-id="${esc(q.id)}">Refuser</button></div></div>`).join("")}</div>`}
 function eleveTable(){
  const el=vals("eleves").filter(e=>(fs==="tous"||(fs==="actifs")===(e.actif!==false))&&(!fg||String(e.grade||0)===fg)&&(!fq||nom(e).toLowerCase().includes(fq.toLowerCase()))).sort((a,b)=>nom(a).localeCompare(nom(b)));
  if(!el.length)return `<p class="empty">Aucun élève${vals("eleves").length?" ne correspond aux filtres":" pour l'instant. Ajoutez le premier avec « + Nouvel élève »"}.</p>`;
@@ -499,6 +506,9 @@ const A={
  newStage:()=>stageM(null),editStage:d=>stageM(d.id),
  ptg:(d,b)=>{const s=new Set(modal.prs||modal.ins);s.has(d.id)?s.delete(d.id):s.add(d.id);modal.prs=[...s];b.classList.toggle("on")},
  async gpaye(d){const e=S.eleves[d.id];await save("eleves",{...e,historiqueGrades:(e.historiqueGrades||[]).map(x=>String(x.grade)===d.g?{...x,paye:true}:x)});toast("Frais de passage payés");setTimeout(()=>fiche(d.id,"grade"),300)},
+ async iOk(d){const q=S.inscriptions[d.id];if(!q)return;const c=code(),o={prenom:q.prenom||"",nom:q.nom||"",tel:q.tel||"",email:q.email||"",adresse:q.adresse||"",naissance:q.naissance||"",urgence:q.urgence||"",medical:q.medical||"",formule:q.formule||"2",paiement:q.paiement||"",grade:0,inscription:today(),actif:true,heuresInitiales:0,code:c};
+  const id=await save("eleves",o);api.set("invitations",c,{eleveId:id});api.set("users",d.id,{role:"eleve",eleveId:id,code:c,email:q.email||"",fcmTokens:[]});api.del("inscriptions",d.id);toast(`${o.prenom} est activé : son espace élève s'ouvre`)},
+ iNo:d=>{api.del("inscriptions",d.id);toast("Inscription refusée")},
  dOk:d=>{const q=S.demandes[d.id];api.set("users",d.id,{role:"prof",email:q?.email||""});api.del("demandes",d.id);toast("Accès professeur donné")},
  dNo:d=>{api.del("demandes",d.id);toast("Demande refusée")},
  gtg:(d,b)=>{const s=new Set(modal.gp);s.has(d.id)?s.delete(d.id):s.add(d.id);modal.gp=[...s];b.classList.toggle("on")},

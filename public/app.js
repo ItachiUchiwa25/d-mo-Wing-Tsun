@@ -118,21 +118,51 @@ async function linkCode(user, c) {
 
 function codeScreen(user, msg = "") {
   $("tools").hidden = false;
-  $("main").innerHTML = `<div class="auth"><form class="card" id="cf">
-    <h2>Entrez votre code d'accès</h2>
-    <p class="small">Seb vous a donné un code à 8 caractères. Il relie votre compte à votre fiche d'élève.</p>
+  $("nav").innerHTML = "";
+  $("main").innerHTML = '<p class="empty">Chargement…</p>';
+  getDoc(doc(db, "inscriptions", user.uid)).then((d) => (d.exists() ? waitScreen(user) : choiceScreen(user, msg))).catch(() => choiceScreen(user, msg));
+}
+function waitScreen(user) {
+  $("main").innerHTML = `<div class="auth"><div class="card"><h2>Merci, ta fiche est envoyée !</h2>
+    <p>Seb doit maintenant activer ton inscription. Dès que c'est fait, ton espace élève s'ouvre ici tout seul.</p>
+    <p class="small mute">Tes heures de cours commencent à compter à partir de l'activation.</p></div></div>`;
+}
+function choiceScreen(user, msg = "") {
+  const sel = (id, opts) => `<select id="${id}">${opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select>`;
+  $("main").innerHTML = `<div class="auth"><form class="card" id="nf">
+    <h2>Nouvel élève : ma fiche d'inscription</h2>
+    <p class="small">Remplis ta fiche. Seb l'activera, puis ton espace élève s'ouvrira.</p>
+    <div class="f2"><label>Prénom *<input id="n_prenom" required></label><label>Nom *<input id="n_nom" required></label>
+    <label>Téléphone *<input id="n_tel" type="tel" required></label><label>E-mail *<input id="n_email" type="email" value="${esc(user.email || "")}" required></label></div>
+    <label>Adresse *<input id="n_adr" required></label>
+    <div class="f2"><label>Date de naissance<input id="n_naiss" type="date"></label><label>Contact d'urgence (nom et téléphone)<input id="n_urg"></label>
+    <label>Cours par semaine${sel("n_form", [["2", "2 cours (lundi et jeudi)"], ["j1", "1 cours, le lundi"], ["j4", "1 cours, le jeudi"], ["1", "1 cours, jour au choix"]])}</label>
+    <label>Paiement de la cotisation${sel("n_pay", [["mois", "Par mois"], ["trimestre", "Par trimestre"], ["annee", "Par année"]])}</label></div>
+    <label>Infos médicales / blessures (facultatif)<textarea id="n_med"></textarea></label>
+    <p class="err" id="n_err"></p>
+    <button class="p">Envoyer ma fiche à Seb</button>
+  </form>
+  <form class="card" id="cf" style="margin-top:14px">
+    <h3>Seb t'a déjà donné un code ?</h3>
     <label>Code d'accès<input id="c_code" autocomplete="off" placeholder="ABCD-EFGH" style="text-transform:uppercase"></label>
     <p class="err" id="c_err">${esc(msg)}</p>
-    <button class="p">Valider</button>
+    <button>Valider le code</button>
   </form>
   <div class="card" style="margin-top:14px"><h3>Vous êtes professeur ?</h3><p class="small">Demandez l'accès : un professeur déjà inscrit l'acceptera dans Réglages, et l'espace professeur s'ouvrira tout seul ici.</p>
     <button type="button" id="askProf">Je suis professeur : demander l'accès</button><p class="small ok" id="askMsg"></p>
     <p class="small mute">Identifiant du compte : ${esc(user.uid)}</p></div></div>`;
-  $("askProf").onclick = askProf;
-  async function askProf() {
+  $("askProf").onclick = async () => {
     try { await setDoc(doc(db, "demandes", user.uid), { email: user.email || "", cree: new Date().toISOString() }); $("askMsg").textContent = "Demande envoyée. Dès qu'elle est acceptée, l'espace professeur s'ouvre."; }
     catch { $("askMsg").textContent = "Demande déjà envoyée, ou pas de connexion internet. Si elle est déjà partie, il suffit d'attendre qu'elle soit acceptée."; }
-  }
+  };
+  $("nf").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const v = (id) => $(id).value.trim();
+    const o = { prenom: v("n_prenom"), nom: v("n_nom"), tel: v("n_tel"), email: v("n_email"), adresse: v("n_adr"), naissance: v("n_naiss"), urgence: v("n_urg"), medical: v("n_med"), formule: v("n_form"), paiement: v("n_pay"), cree: new Date().toISOString() };
+    if (!o.prenom || !o.nom || !o.tel || !o.email || !o.adresse) { $("n_err").textContent = "Remplis les champs avec une *."; return; }
+    try { await setDoc(doc(db, "inscriptions", user.uid), o); waitScreen(user); }
+    catch { $("n_err").textContent = "Envoi impossible. Vérifie ta connexion internet et réessaie."; }
+  };
   $("cf").onsubmit = async (ev) => {
     ev.preventDefault();
     const c = $("c_code").value.trim().toUpperCase();

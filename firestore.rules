@@ -32,6 +32,14 @@ service cloud.firestore {
       allow read, delete: if isProf();
     }
 
+    // Fiche d'inscription remplie par un nouvel élève ; un professeur l'active (crée la fiche élève) ou la refuse.
+    match /inscriptions/{uid} {
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(["prenom", "nom", "tel", "email", "adresse", "naissance", "urgence", "medical", "formule", "paiement", "cree"]);
+      allow get: if (signedIn() && request.auth.uid == uid) || isProf();
+      allow list, delete: if isProf();
+    }
+
     match /invitations/{code} {
       allow get: if signedIn();
       allow list, write: if isProf();
