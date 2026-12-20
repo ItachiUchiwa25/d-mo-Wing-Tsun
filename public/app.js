@@ -231,13 +231,17 @@ onAuthStateChanged(auth, (user) => {
       bar.innerHTML = '<span>Vous voyez l\'appli comme cet élève (aperçu, rien n\'est enregistré).</span><button type="button" class="p">Revenir à l\'espace prof</button>';
       bar.querySelector("button").onclick = () => { sessionStorage.removeItem("wt-apercu"); location.hash = "accueil"; location.reload(); };
       document.body.prepend(bar);
+      history.replaceState(null, "", "#accueil");
       startEleve(roApi, apercu, user.uid);
     } else if (u.role === "prof") {
       $("sub").textContent = "Espace professeur";
       $("nav").innerHTML = [["accueil", "Accueil"], ["eleves", "Élèves"], ["cours", "Cours &amp; appel"], ["techniques", "Techniques"], ["materiel", "Matériel"], ["stages", "Stages"], ["rappels", "Cotisations"], ["stats", "Statistiques"], ["reglages", "Réglages"]].map(([h, l]) => `<a href="#${h}">${l}</a>`).join("");
+      history.replaceState(null, "", "#accueil");
       startProf(api);
     } else {
       $("sub").textContent = "Mon espace élève";
+      // L'appli élève s'ouvre toujours sur « Ma progression » (pas sur le dernier onglet visité).
+      history.replaceState(null, "", "#accueil");
       startEleve(api, u.eleveId, user.uid);
     }
   }, (e) => { console.error(e); codeScreen(user); });
