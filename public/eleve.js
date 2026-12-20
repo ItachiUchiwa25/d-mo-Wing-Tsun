@@ -25,9 +25,10 @@ export function startEleve(api, eleveId, uid) {
   // Projection : heures actuelles + heures du stage (comptées si Seb valide la présence au stage)
   const proj = (st) => { const s = me.suivi || {}, h = Number(s.heures) || 0, c = Number(s.cible) || 90, add = Number(st.heures) || Number(cfg.heuresStage) || 5, t = Math.round((h + add) * 10) / 10; return { h, c, add, t, ok: t >= c }; };
   // Jauge des heures : rouge avant 3/4, orange à partir de 3/4, verte quand les heures du grade sont atteintes. add = heures d'un stage (partie hachurée).
-  const gauge = (h, c, add = 0) => { const pc = (x) => Math.max(0, Math.min(100, (x / c) * 100)), tot = h + add, col = tot >= c ? "g" : tot >= c * 0.75 ? "o" : "r";
-    return `<div class="jauge ${col}" role="img" aria-label="${h} h sur ${c} h${add ? `, ${tot} h avec le stage` : ""}"><i style="width:${pc(h)}%"></i>${add ? `<s style="left:${pc(h)}%;width:${pc(tot) - pc(h)}%"></s>` : ""}</div>${add ? `<p class="jl"><b>${Math.round(tot * 10) / 10} h</b> sur ${c} h${add ? ` · dont <b>+${add} h</b> avec ce stage (partie rayée)` : ""}</p>` : ""}`; };
-  const projTxt = (st) => { const p = proj(st); return p.h >= p.c ? `<div class="verdict ok"><b>✅ Tu as déjà tes ${p.c} h</b><br>Tu peux passer ton grade, parle-en à Seb.</div>` : p.ok ? `<div class="verdict ok"><b>✅ Avec ce stage, tu peux passer ton grade</b><br>${p.h} h déjà faites + ${p.add} h de stage = ${p.t} h sur ${p.c} h.</div>` : `<div class="verdict no"><b>❌ Pas encore assez pour passer ton grade</b><br>${p.h} h déjà faites + ${p.add} h de stage = ${p.t} h sur ${p.c} h. Il te manquera encore ${Math.round((p.c - p.t) * 10) / 10} h.</div>`; };
+  const colOf = (x, c) => (x >= c ? "g" : x >= c * 0.75 ? "o" : "r");
+  const gauge = (h, c, add = 0) => { const pc = (x) => Math.max(0, Math.min(100, (x / c) * 100)), tot = h + add;
+    return `<div class="jauge ${colOf(h, c)} s${colOf(tot, c)}" role="img" aria-label="${Math.min(h, c)} h validées sur ${c} h${add ? `, ${add} h de stage en attente` : ""}"><i style="width:${pc(h)}%"></i>${add ? `<s style="left:${pc(h)}%;width:${pc(tot) - pc(h)}%"></s>` : ""}</div>${add ? `<p class="jl"><b>${Math.min(h, c)} h validées</b> sur ${c} h · <b>+${add} h</b> en attente (partie rayée, le stage)</p>` : ""}`; };
+  const projTxt = (st) => { const p = proj(st), r = (x) => Math.round(x * 10) / 10; return p.h >= p.c ? `<div class="verdict ok"><b>✅ Tu as déjà tes ${p.c} h</b><br>Tu peux passer ton grade, parle-en à Seb.</div>` : p.ok ? `<div class="verdict ok"><b>✅ Si Seb valide ta présence au stage, tu pourras passer ton grade</b><br>${r(p.h)} h validées + ${p.add} h de stage : tu atteins les ${p.c} h.</div>` : `<div class="verdict no"><b>❌ Pas encore assez pour passer ton grade</b><br>${r(p.h)} h validées + ${p.add} h de stage = ${p.t} h sur ${p.c} h. Il te manquera encore ${r(p.c - p.t)} h.</div>`; };
   V.accueil = () => {
     const s = me.suivi || {}, th = Object.entries(s.themes || {}).sort((a, b) => b[1] - a[1]), tm = Math.max(1, ...th.map((x) => x[1]));
     const last = Object.values(msgs).filter((m) => m.de !== "eleve").sort((a, b) => ((a.cree || a.date) < (b.cree || b.date) ? 1 : -1))[0];
@@ -58,7 +59,7 @@ export function startEleve(api, eleveId, uid) {
       ${(() => { const p = proj(s); return gauge(p.h, p.c, p.h >= p.c ? 0 : p.add); })()}${projTxt(s)}
       <div class="bar" style="margin:0"><button class="${ins ? "" : "p"}" data-st="${esc(s.id)}">${ins ? "Me désinscrire" : "M'inscrire"}</button>
       ${ad ? `<a href="https://waze.com/ul?q=${encodeURIComponent(ad)}&navigate=yes" target="_blank" rel="noopener">Itinéraire Waze</a>` : ""}
-      ${s.doc && /^https:\/\//.test(s.doc) ? `<a href="${esc(s.doc)}" target="_blank" rel="noopener">Affiche</a>` : ""}</div>${ins ? '<p class="ok small">Tu es inscrit. Les heures comptent dès que Seb valide ta présence le jour du stage.</p>' : ""}</div>`;
+      ${s.doc && /^https:\/\//.test(s.doc) ? `<a href="${esc(s.doc)}" target="_blank" rel="noopener">Affiche</a>` : ""}</div>${ins ? '<p class="ok small">Tu es inscrit. Le jour du stage, Seb valide ta présence : les heures passent alors de rayées à pleines.</p>' : ""}</div>`;
     }).join("")}</div>` : '<p class="empty">Aucun stage prévu pour le moment.</p>'}`;
   };
   V.profil = () => `<h2>Mes coordonnées</h2><div class="card mb" style="margin-top:14px">

@@ -55,7 +55,7 @@ function stat(e,days=90){
  const since=e.dernierPassage||e.inscription||"0000";
  let h=Number(e.heuresInitiales)||0;
  cf.forEach(x=>{if(x.date>since&&x.presences?.[e.id]==="P")h+=(Number(x.duree)||120)/60});
- let hs=0;vals("stages").forEach(x=>{if(x.date>since&&x.date<=today()&&(x.presents||x.inscrits||[]).includes(e.id))hs+=Number(x.heures)||Number(c.heuresStage)||5});h+=hs;
+ let hs=0;vals("stages").forEach(x=>{if(x.date>since&&x.date<=today()&&(x.presents||[]).includes(e.id))hs+=Number(x.heures)||Number(c.heuresStage)||5});h+=hs;
  const cible=Number(c.heures[(e.grade||0)])||90;
  const from=addDays(today(),-days),ins=e.inscription||"0000";
  const f=e.formule||"2",all=cf.filter(x=>x.date>=from&&x.date>=ins),per=f[0]==="j"?all.filter(x=>dow(x.date)===Number(f.slice(1))):all;
@@ -237,7 +237,7 @@ V.stages=()=>{
   return `<div class="card"><h3>${esc(s.titre)}</h3><p>${esc(fd(s.date))} · ${esc(s.heure||"")}<br><span class="small mute">${[s.lieu||cfg().adresse,s.prix?"stage "+s.prix+" €":"",s.prixPassage?"passage de grade "+s.prixPassage+" €":""].filter(Boolean).map(esc).join(" · ")}</span></p>
   <p class="small"><b>${n}</b> inscrit${n>1?"s":""} · ${Number(s.heures)||Number(cfg().heuresStage)||5} h comptées pour le grade</p>
   ${past?"":(()=>{const add=Number(s.heures)||Number(cfg().heuresStage)||5,r=(s.inscrits||[]).map(id=>S.eleves[id]).filter(e=>{if(!e)return false;const t=stat(e);return t.h<t.cible&&t.h+add>=t.cible});return r.length?`<p class="small ok">Avec ce stage, ${r.map(e=>esc(nom(e))).join(", ")} atteindr${r.length>1?"ont leurs":"a ses"} heures pour le grade suivant.</p>`:""})()}
-  <p class="small mute">Les heures comptent pour les élèves présents le jour du stage (à cocher dans « Inscriptions &amp; détails » ; par défaut, les inscrits).</p>
+  ${past?(s.presents?`<p class="small ok">Présences validées : ${s.presents.length}.</p>`:'<p class="tag warn">Présences à valider</p>'):'<p class="small mute">Le jour du stage, validez les présents dans « Inscriptions &amp; détails » : leurs heures compteront.</p>'}
   ${past?'<p class="tag mute">terminé</p>':`<p class="small">Rappels : ${r.map(([j,d])=>`<span class="${d<today()?"mute":""}">J-${j} (${esc(fds(d))})</span>`).join(" · ")} ${s.rappels===false?'<span class="tag bad">désactivés</span>':""}</p>`}
   <div class="bar" style="margin:0"><button class="s" data-a="editStage" data-id="${esc(s.id)}">Inscriptions &amp; détails</button>${past?"":`<button class="s" data-a="rappel" data-id="${esc(s.id)}">Copier le rappel</button>`}</div></div>`}).join("")}</div>`:'<p class="empty">Aucun stage. Créez le premier.</p>'}`};
 
@@ -411,7 +411,7 @@ function stageM(id){const c=cfg(),s=id?S.stages[id]:{date:addDays(today(),30),he
  <label><input id="s_rap" type="checkbox" ${s.rappels!==false?"checked":""} style="width:auto"> Rappels J-30 / J-7 / J-1 activés</label>
  <h3>Inscrits <span class="small mute" id="icnt">${ins.size}</span></h3>
  <div class="chips">${actifs().map(e=>`<button type="button" class="chip ${ins.has(e.id)?"on":""}" data-a="itg" data-id="${esc(e.id)}">${esc(nom(e))}</button>`).join("")}</div>
- ${past?`<h3>Présents le jour du stage</h3><p class="small mute">Leurs heures de stage s'ajoutent à leur progression.</p><div class="chips">${actifs().map(e=>`<button type="button" class="chip ${prs.has(e.id)?"on":""}" data-a="ptg" data-id="${esc(e.id)}">${esc(nom(e))}</button>`).join("")}</div>`:""}
+ ${past?`<h3>Présents le jour du stage</h3><p class="small">Laissez allumés les élèves venus, éteignez les absents, puis <b>Enregistrer</b> : les heures du stage s'ajoutent alors à leur progression.</p><div class="chips">${actifs().map(e=>`<button type="button" class="chip ${prs.has(e.id)?"on":""}" data-a="ptg" data-id="${esc(e.id)}">${esc(nom(e))}</button>`).join("")}</div>`:""}
  </div><div class="mf">${id?`<button type="button" data-a="delStage" data-id="${esc(id)}">Supprimer</button>`:""}<span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="p" data-a="saveStage" data-id="${esc(id||"")}">Enregistrer</button></div></form>`,{t:"stage",id,ins:[...ins],prs:s.presents?[...prs]:null})}
 
 async function confirmM(msg){return new Promise(r=>{const prev=dlg.innerHTML,pm=modal;
@@ -493,7 +493,7 @@ const A={
  newStage:()=>stageM(null),editStage:d=>stageM(d.id),
  ptg:(d,b)=>{const s=new Set(modal.prs||modal.ins);s.has(d.id)?s.delete(d.id):s.add(d.id);modal.prs=[...s];b.classList.toggle("on")},
  itg:(d,b)=>{const s=new Set(modal.ins);s.has(d.id)?s.delete(d.id):s.add(d.id);modal.ins=[...s];b.classList.toggle("on");$("icnt").textContent=s.size},
- async saveStage(d){if(!fv("s_tit")){toast("Indiquez un titre");return}const u=fv("s_doc");await save("stages",{...(d.id?S.stages[d.id]:{}),...(d.id?{id:d.id}:{}),titre:fv("s_tit"),date:fv("s_date"),heure:fv("s_h"),prix:fv("s_px"),prixPassage:fv("s_pg"),lieu:fv("s_lieu"),doc:/^https:\/\//.test(u)?u:"",rappels:$("s_rap").checked,heures:Number(fv("s_hr"))||0,inscrits:modal.ins,...(modal.prs?{presents:modal.prs}:{})});closeM();toast("Stage enregistré")},
+ async saveStage(d){if(!fv("s_tit")){toast("Indiquez un titre");return}const u=fv("s_doc");await save("stages",{...(d.id?S.stages[d.id]:{}),...(d.id?{id:d.id}:{}),titre:fv("s_tit"),date:fv("s_date"),heure:fv("s_h"),prix:fv("s_px"),prixPassage:fv("s_pg"),lieu:fv("s_lieu"),doc:/^https:\/\//.test(u)?u:"",rappels:$("s_rap").checked,heures:Number(fv("s_hr"))||0,inscrits:modal.ins,...(modal.prs||S.stages[d.id]?.date<=today()?{presents:modal.prs||modal.ins}:{})});closeM();toast("Stage enregistré")},
  async delStage(d){if(await confirmM("Supprimer ce stage ?")){await del("stages",d.id);closeM()}},
  async addMsg(d){const t=fv("m_txt");if(!t){toast("Écrivez le message");return}
   api.add("messages",{eleveId:d.id,de:"prof",type:fv("m_type"),date:fv("m_date")||today(),texte:t,lu:false,cree:new Date().toISOString()});toast("Message envoyé à l'élève");setTimeout(()=>fiche(d.id,"msg"),200)},

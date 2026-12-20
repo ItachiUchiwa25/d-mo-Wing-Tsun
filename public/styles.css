@@ -123,5 +123,5 @@ dialog::backdrop{background:#0009}
 .jauge i{border-radius:99px 0 0 99px}
 .jauge.r i{background:#c0392b}.jauge.o i{background:#e67e22}.jauge.g i{background:#1e8a44}
 .jauge s{background:repeating-linear-gradient(135deg,var(--c) 0 8px,transparent 8px 14px);--c:#c0392b;opacity:.85}
-.jauge.o s{--c:#e67e22}.jauge.g s{--c:#1e8a44}
+.jauge.so s{--c:#e67e22}.jauge.sg s{--c:#1e8a44}.jauge.sr s{--c:#c0392b}
 .jl{margin:0 0 6px;font-size:14px}
