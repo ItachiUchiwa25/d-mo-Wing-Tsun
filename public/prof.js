@@ -58,9 +58,10 @@ function stat(e,days=90){
  let hs=0;vals("stages").forEach(x=>{if(x.date>since&&x.date<=today()&&(x.presents||x.inscrits||[]).includes(e.id))hs+=Number(x.heures)||Number(c.heuresStage)||5});h+=hs;
  const cible=Number(c.heures[(e.grade||0)])||90;
  const from=addDays(today(),-days),ins=e.inscription||"0000";
- const per=cf.filter(x=>x.date>=from&&x.date>=ins);
+ const f=e.formule||"2",all=cf.filter(x=>x.date>=from&&x.date>=ins),per=f[0]==="j"?all.filter(x=>dow(x.date)===Number(f.slice(1))):all;
  const p=per.filter(x=>x.presences?.[e.id]==="P").length,ex=per.filter(x=>x.presences?.[e.id]==="E").length;
- const ass=per.length?Math.round(p/per.length*100):null;
+ let ass=per.length?Math.round(p/per.length*100):null;
+ if(f==="1"){const ws=new Set(all.map(x=>wk(x.date))),wp=new Set(all.filter(x=>x.presences?.[e.id]==="P").map(x=>wk(x.date)));ass=ws.size?Math.round(wp.size/ws.size*100):null}
  const hist=cf.filter(x=>x.presences?.[e.id]).slice(-8).reverse().map(x=>({date:x.date,s:x.presences[e.id],id:x.id}));
  const last=cf.filter(x=>x.presences?.[e.id]==="P").pop();
  const th={};cf.forEach(x=>{if(x.presences?.[e.id]==="P")Object.entries(x.themes||{}).forEach(([k,v])=>th[k]=(th[k]||0)+Number(v||0))});
@@ -72,6 +73,16 @@ function cotis(e){
  return["À jour","ok"]}
 function assur(e){if(!e.assurance)return["—","mute"];return e.assurance<today()?["Expirée","bad"]:addDays(today(),30)>=e.assurance?["Expire bientôt","warn"]:["Valide","ok"]}
 const SL={P:"Présent",E:"Excusé",A:"Absent"},SC={P:"ok",E:"warn",A:"bad"};
+const JN=["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
+const dow=d=>new Date(d+"T12:00").getDay();
+const wk=d=>{const x=new Date(d+"T12:00");x.setDate(x.getDate()-((x.getDay()+6)%7));return iso(x)};
+/* Formule : "2" = tous les cours (défaut), "j1"/"j4" = 1 cours par semaine, jour fixe, "1" = 1 cours par semaine, jour au choix */
+const formules=()=>[["2","2 cours par semaine (tous les cours)"],...cfg().jours.map(j=>["j"+j,"1 cours par semaine, le "+JN[j]]),["1","1 cours par semaine, jour au choix"]];
+const fLabel=e=>{const f=e.formule||"2";return f==="2"?"2 cours / sem.":f==="1"?"1 cours / sem.":"1 cours / sem. ("+(JN[Number(f.slice(1))]||"?")+")"};
+/* 1 = attendu, 0.5 = peut venir (1 cours au choix, pas encore venu cette semaine), 0 = pas attendu */
+function attendu(e,date){const f=e.formule||"2";if(e.inscription&&e.inscription>date)return 0;
+ if(f==="2")return 1;if(f[0]==="j")return dow(date)===Number(f.slice(1))?1:0;
+ const w=wk(date);return vals("cours").some(c=>c.date!==date&&c.date<date&&wk(c.date)===w&&c.presences?.[e.id]==="P")?0:0.5}
 function nextCourse(){const c=cfg(),d=new Date();const nowH=d.getHours();for(let i=0;i<8;i++){const x=new Date(d);x.setDate(d.getDate()+i);if(c.jours.includes(x.getDay())&&!(i===0&&nowH>=22))return iso(x)}return today()}
 
 /* ---------- Rendu ---------- */
@@ -96,13 +107,14 @@ V.accueil=()=>{
  const plan=vals("cours").find(c=>c.date===nc);
  return `<div class="bar"><h2>Bonjour, voici le club aujourd'hui</h2><button class="p" data-a="appel">Faire l'appel</button><button data-a="newEleve">+ Élève</button></div>
  <div class="kpis">
-  <div class="card kpi"><b>${el.length}</b><span>élèves actifs</span></div>
+  <div class="card kpi"><b>${el.length}</b><span>élèves inscrits au club</span></div>
   <div class="card kpi"><b>${ass===null?"—":ass+"%"}</b><span>assiduité sur 30 jours</span></div>
   <a href="#rappels" class="card kpi ${dues().length?"al":""}" style="color:inherit;text-decoration:none"><b>${dues().length}</b><span>rappels cotisation / assurance</span></a>
   <div class="card kpi"><b>${ready.length}</b><span>prêts pour un passage</span></div>
  </div>
  <div class="cols">
   <div class="card"><h3>Prochain cours</h3><p><b>${esc(fds(nc))}</b> · ${esc(cfg().horaire)}</p>
+   ${(()=>{const sur=el.filter(e=>attendu(e,nc)===1),may=el.filter(e=>attendu(e,nc)===0.5);return `<p><b>${sur.length}</b> élève${sur.length>1?"s":""} attendu${sur.length>1?"s":""}${may.length?` + <b>${may.length}</b> qui peu${may.length>1?"vent":"t"} venir (1 cours au choix)`:""}</p>${sur.length||may.length?`<p class="small mute">${sur.map(e=>esc(nom(e))).join(", ")}${may.length?(sur.length?" · ":"")+"peut-être : "+may.map(e=>esc(nom(e))).join(", "):""}</p>`:""}`})()}
    ${plan?`<p class="small">Séance préparée : ${Object.entries(plan.themes||{}).filter(([,v])=>v>0).map(([k,v])=>esc(k)+" "+v+" min").join(" · ")||"aucun thème"}</p><button data-a="editCours" data-id="${esc(plan.id)}">Ouvrir la séance</button>`:`<p class="mute small">Aucune séance préparée.</p><button data-a="prep" data-d="${nc}">Préparer ce cours</button>`}
   </div>
   <div class="card"><h3>Prochain stage</h3>${stg?`<p><b>${esc(stg.titre)}</b><br>${esc(fd(stg.date))} · ${esc(stg.heure||"")}</p><div class="pr g"><i style="width:${Math.min(100,(stg.inscrits||[]).length/(Number(stg.places)||20)*100)}%"></i></div><p class="small">${(stg.inscrits||[]).length} / ${Number(stg.places)||20} inscrits</p><a href="#stages">Voir les stages</a>`:`<p class="mute">Aucun stage à venir.</p><a href="#stages">Créer un stage</a>`}</div>
@@ -130,7 +142,7 @@ function eleveTable(){
  const el=vals("eleves").filter(e=>(fs==="tous"||(fs==="actifs")===(e.actif!==false))&&(!fg||String(e.grade||0)===fg)&&(!fq||nom(e).toLowerCase().includes(fq.toLowerCase()))).sort((a,b)=>nom(a).localeCompare(nom(b)));
  if(!el.length)return `<p class="empty">Aucun élève${vals("eleves").length?" ne correspond aux filtres":" pour l'instant. Ajoutez le premier avec « + Nouvel élève »"}.</p>`;
  return `<table class="stack"><thead><tr><th>Élève</th><th>Grade</th><th>Progression vers le grade suivant</th><th>Assiduité 90 j</th><th>Cotisation</th><th>Dernière présence</th></tr></thead><tbody>
- ${el.map(e=>{const s=stat(e),c=cotis(e);return `<tr class="cl" data-a="fiche" data-id="${esc(e.id)}"><td><div class="who"><span class="av">${esc(ini(e))}</span><b>${esc(nom(e))}</b>${e.actif===false?' <span class="tag mute">inactif</span>':""}</div></td><td>${gname(e.grade||0)}</td><td><div class="pr"><i style="width:${s.pct}%"></i></div><span class="small">${s.h} / ${s.cible} h</span></td><td>${s.ass===null?"—":s.ass+"%"}</td><td><span class="tag ${c[1]}">${c[0]}</span></td><td>${esc(s.last?fds(s.last):"—")}</td></tr>`}).join("")}</tbody></table>`}
+ ${el.map(e=>{const s=stat(e),c=cotis(e);return `<tr class="cl" data-a="fiche" data-id="${esc(e.id)}"><td><div class="who"><span class="av">${esc(ini(e))}</span><span><b>${esc(nom(e))}</b><br><span class="small mute">${esc(fLabel(e))}</span></span>${e.actif===false?' <span class="tag mute">inactif</span>':""}</div></td><td>${gname(e.grade||0)}</td><td><div class="pr"><i style="width:${s.pct}%"></i></div><span class="small">${s.h} / ${s.cible} h</span></td><td>${s.ass===null?"—":s.ass+"%"}</td><td><span class="tag ${c[1]}">${c[0]}</span></td><td>${esc(s.last?fds(s.last):"—")}</td></tr>`}).join("")}</tbody></table>`}
 
 V.cours=()=>{
  const all=vals("cours").sort((a,b)=>a.date<b.date?1:-1);
@@ -168,7 +180,8 @@ const TV={};
 TV.prep=()=>{if(!P.date)P.date=nextCourse();
  const el=actifs(),g=P.grp.map(id=>S.eleves[id]).filter(Boolean),min=grpMin(),max=capG(min),chosen=P.sel.filter(id=>S.techniques[id]);
  const left=`<div class="card mb" style="padding:16px"><h3>1. Qui vient au cours ?</h3><label>Date du cours<input id="p_date" type="date" value="${esc(P.date)}"></label>
-  <div class="chips">${el.map(e=>`<button type="button" class="chip ${P.grp.includes(e.id)?"on":""}" data-a="pg" data-id="${esc(e.id)}">${esc(nom(e))} · ${gname(e.grade||0)}</button>`).join("")}</div>
+  <div class="bar" style="margin:6px 0"><button type="button" class="s" data-a="patt">Prendre les élèves attendus ce jour</button></div>
+  <div class="chips">${el.slice().sort((a,b)=>attendu(b,P.date)-attendu(a,P.date)).map(e=>`<button type="button" class="chip ${P.grp.includes(e.id)?"on":""}" data-a="pg" data-id="${esc(e.id)}">${esc(nom(e))} · ${gname(e.grade||0)}${attendu(e,P.date)?"":" · pas attendu"}</button>`).join("")}</div>
   <p class="small mute">${g.length?`${g.length} élève${g.length>1?"s":""}. Le plus petit grade est ${gname(min)} : le cours va jusqu'au niveau ${max}.`:"Choisissez les élèves présents."}</p></div>
   <div class="card mb" style="padding:16px;margin-top:16px"><h3>2. Comment faire le programme ?</h3>
   <div class="bar" style="margin:0"><button type="button" class="${P.mode==="rnd"?"p":""}" data-a="pm" data-m="rnd" ${g.length?"":"disabled"}>Programme aléatoire</button><button type="button" class="${P.mode==="moi"?"p":""}" data-a="pm" data-m="moi" ${g.length?"":"disabled"}>Je fais mon programme</button></div>
@@ -286,6 +299,8 @@ function fiche(id,tab="infos"){
   <label>Assurance valable jusqu'au<input id="e_ass" type="date" value="${esc(e.assurance)}"></label><label>Heures depuis le dernier grade (avant l'appli)<input id="e_hi" type="number" min="0" step="0.5" value="${Number(e.heuresInitiales)||0}"></label></div>
   <label>Infos médicales / blessures<textarea id="e_med">${esc(e.medical)}</textarea></label>
   ${id&&e.code?`<p class="note small">Code d'accès de l'élève : <b style="font-size:18px;letter-spacing:1px">${esc(e.code)}</b><br>L'élève installe l'application, crée son compte avec son e-mail et entre ce code.</p>`:""}
+  <label>Formule de cours<select id="e_form">${formules().map(([v,l])=>`<option value="${v}" ${(e.formule||"2")===v?"selected":""}>${esc(l)}</option>`).join("")}</select></label>
+  <p class="small mute" style="margin-top:-6px">Vous pouvez la changer à tout moment. Elle sert à savoir qui est attendu à chaque cours et à calculer l'assiduité.</p>
   <label><input id="e_act" type="checkbox" ${e.actif!==false?"checked":""} style="width:auto"> Élève actif</label>`;
   foot=`${id?`<button type="button" data-a="delEleve" data-id="${esc(id)}">Supprimer</button>`:""}<span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="p" data-a="saveEleve" data-id="${esc(id||"")}">Enregistrer</button>`}
  if(tab==="suivi"){const progs=coursFaits().concat(vals("cours").filter(c=>c.statut!=="fait")).filter(c=>c.programmes?.[e.id]).sort((a,b)=>a.date<b.date?1:-1).slice(0,10);const s=stat(e),ths=Object.entries(s.th).sort((a,b)=>b[1]-a[1]),tm=Math.max(1,...ths.map(x=>x[1]));
@@ -324,7 +339,9 @@ function fiche(id,tab="infos"){
 
 function coursM(id,date){
  const c=cfg(),x=id?S.cours[id]:{date:date||today(),duree:c.duree,themes:Object.fromEntries(CATS.map(k=>[k,0])),techniques:[],presences:{},statut:"prévu"};if(!x)return;
- const pres={...(x.presences||{})},el=actifs().filter(e=>!e.inscription||e.inscription<=x.date||pres[e.id]);
+ const pres={...(x.presences||{})},all=actifs().filter(e=>!e.inscription||e.inscription<=x.date||pres[e.id]);
+ const el=all.filter(e=>attendu(e,x.date)>0),oth=all.filter(e=>!attendu(e,x.date));
+ const row=(e,att)=>`<tr><td><div class="who"><span class="av">${esc(ini(e))}</span><span>${esc(nom(e))}<br><span class="small mute">${gname(e.grade||0)} · ${esc(fLabel(e))}</span></span></div></td><td><div class="pae" data-e="${esc(e.id)}" ${att?'data-x="1"':""}>${["P","E","A"].map(s=>`<button type="button" class="s ${s} ${pres[e.id]===s?"on":""}" data-a="pae" data-s="${s}" aria-label="${SL[s]}">${s}</button>`).join("")}</div></td></tr>`;
  openM(`<form method="dialog">${head(id?"Séance du "+esc(fd(x.date)):"Nouvelle séance")}<div class="mb">
  <div class="f2"><label>Date<input id="k_date" type="date" value="${esc(x.date)}"></label><label>Durée (minutes)<input id="k_dur" type="number" min="15" step="15" value="${Number(x.duree)||120}"></label><label>Intitulé<input id="k_tit" value="${esc(x.titre||"")}" placeholder="Cours collectif"></label></div>
  <h3>Répartition du temps <span id="gauge" class="gauge"></span></h3>
@@ -332,8 +349,10 @@ function coursM(id,date){
  <h3>Techniques travaillées</h3><div class="chips" id="ktech">${vals("techniques").sort((a,b)=>a.nom.localeCompare(b.nom)).map(t=>`<button type="button" class="chip ${(x.techniques||[]).includes(t.id)?"on":""}" data-a="ktg" data-id="${esc(t.id)}">${esc(t.nom)}</button>`).join("")||'<span class="small mute">Ajoutez des techniques dans l\'onglet Techniques.</span>'}</div>
  <label>Note de séance<textarea id="k_note">${esc(x.note||"")}</textarea></label>
  <h3>Appel <span class="small mute" id="cnt"></span></h3>
- <div class="bar" style="margin:0"><button type="button" class="s" data-a="allP">Tous présents</button></div>
- <table><tbody>${el.map(e=>`<tr><td><div class="who"><span class="av">${esc(ini(e))}</span><span>${esc(nom(e))}<br><span class="small mute">${gname(e.grade||0)}</span></span></div></td><td><div class="pae" data-e="${esc(e.id)}">${["P","E","A"].map(s=>`<button type="button" class="s ${s} ${pres[e.id]===s?"on":""}" data-a="pae" data-s="${s}" aria-label="${SL[s]}">${s}</button>`).join("")}</div></td></tr>`).join("")||'<tr><td class="mute">Aucun élève actif.</td></tr>'}</tbody></table>
+ <div class="bar" style="margin:0"><button type="button" class="s" data-a="allP">Tous les attendus présents</button></div>
+ <p class="small mute">${el.length} élève${el.length>1?"s":""} attendu${el.length>1?"s":""} ce ${JN[dow(x.date)]} (selon leur formule).</p>
+ <table><tbody>${el.map(e=>row(e,1)).join("")||'<tr><td class="mute">Aucun élève attendu ce jour.</td></tr>'}</tbody></table>
+ ${oth.length?`<details ${oth.some(e=>pres[e.id])?"open":""}><summary class="small" style="cursor:pointer;margin:10px 0">Autres élèves, pas attendus ce jour (${oth.length})</summary><table><tbody>${oth.map(e=>row(e,0)).join("")}</tbody></table></details>`:""}
  </div><div class="mf">${id?`<button type="button" data-a="delCours" data-id="${esc(id)}">Supprimer</button>`:""}<span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="p" data-a="saveCours" data-id="${esc(id||"")}">Enregistrer</button></div></form>`,{t:"cours",id,pres,tech:[...(x.techniques||[])]});
  gauge();count()}
 function gauge(){let t=0;CATS.forEach((k,i)=>{const v=Number($("th"+i).value);t+=v;$("thv"+i).textContent=v+" min"});const d=Number($("k_dur").value)||120;const g=$("gauge");g.textContent=`${t} / ${d} min`;g.className="gauge "+(t===d?"ok":t>d?"bad":"warn")}
@@ -382,7 +401,7 @@ const A={
  fiche:d=>fiche(d.id),newEleve:()=>fiche(null),ftab:d=>fiche(modal.id,d.t),
  async saveEleve(d){const miss=[["e_prenom","prénom"],["e_nom","nom"],["e_tel","téléphone"],["e_adr","adresse"],["e_email","e-mail"]].filter(([i])=>!fv(i)).map(x=>x[1]);
   if(miss.length){toast("À compléter : "+miss.join(", "));dlg.querySelector("#"+["e_prenom","e_nom","e_tel","e_adr","e_email"].find(i=>!fv(i)))?.focus();return}
-  const o={...(d.id?S.eleves[d.id]:{}),prenom:fv("e_prenom"),nom:fv("e_nom"),tel:fv("e_tel"),email:fv("e_email"),naissance:fv("e_naiss"),grade:Number(fv("e_grade")),adresse:fv("e_adr"),urgence:fv("e_urg"),inscription:fv("e_ins"),dernierPassage:fv("e_dp"),cotisation:fv("e_cot"),cotisationEcheance:fv("e_cote"),assurance:fv("e_ass"),heuresInitiales:Number(fv("e_hi"))||0,medical:fv("e_med"),actif:$("e_act").checked};
+  const o={...(d.id?S.eleves[d.id]:{}),prenom:fv("e_prenom"),nom:fv("e_nom"),tel:fv("e_tel"),email:fv("e_email"),naissance:fv("e_naiss"),grade:Number(fv("e_grade")),adresse:fv("e_adr"),urgence:fv("e_urg"),inscription:fv("e_ins"),dernierPassage:fv("e_dp"),cotisation:fv("e_cot"),cotisationEcheance:fv("e_cote"),assurance:fv("e_ass"),heuresInitiales:Number(fv("e_hi"))||0,medical:fv("e_med"),formule:fv("e_form")||"2",actif:$("e_act").checked};
   if(d.id)o.id=d.id;const id=await save("eleves",o);toast("Fiche enregistrée");d.id?closeM():fiche(id)},
  async saveSuivi(d){await save("eleves",{...S.eleves[d.id],souhait:fv("e_souhait"),notes:fv("e_notes"),objectif:fv("e_obj"),pretPassage:$("e_pret").checked});toast("Suivi enregistré")},
  tgl:(d,b)=>{const s=new Set(modal.acq);s.has(d.id)?s.delete(d.id):s.add(d.id);modal.acq=[...s];b.classList.toggle("on")},
@@ -397,7 +416,7 @@ const A={
  prep:d=>{const c=vals("cours").find(x=>x.date===d.d);coursM(c?.id,d.d)},
  editCours:d=>coursM(d.id),
  pae:(d,b)=>{const e=b.parentElement.dataset.e;modal.pres[e]=modal.pres[e]===d.s?undefined:d.s;if(!modal.pres[e])delete modal.pres[e];b.parentElement.querySelectorAll("button").forEach(x=>x.classList.toggle("on",modal.pres[e]===x.dataset.s));count()},
- allP:()=>{dlg.querySelectorAll(".pae").forEach(p=>{modal.pres[p.dataset.e]="P";p.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.dataset.s==="P"))});count()},
+ allP:()=>{dlg.querySelectorAll('.pae[data-x="1"]').forEach(p=>{modal.pres[p.dataset.e]="P";p.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.dataset.s==="P"))});count()},
  ktg:(d,b)=>{const s=new Set(modal.tech);s.has(d.id)?s.delete(d.id):s.add(d.id);modal.tech=[...s];b.classList.toggle("on")},
  async saveCours(d){const date=fv("k_date")||today();const th={};CATS.forEach((k,i)=>th[k]=Number($("th"+i).value));
   const o={...(d.id?S.cours[d.id]:{}),date,duree:Number(fv("k_dur"))||120,titre:fv("k_tit"),themes:th,techniques:modal.tech,presences:modal.pres,note:fv("k_note")};
@@ -407,6 +426,7 @@ const A={
  async seedTech(){for(const [categorie,n,grade] of DEFAULT_TECH)await save("techniques",{nom:n,categorie,grade,description:""});toast("Liste des techniques ajoutée")},
  pg:d=>{P.grp=P.grp.includes(d.id)?P.grp.filter(x=>x!==d.id):[...P.grp,d.id];const m=capG(grpMin());P.sel=P.sel.filter(id=>S.techniques[id]&&lv(S.techniques[id])<=m);if(P.mode==="rnd")P.sel=tdraw(m,P.nb);P.per=null;render()},
  pm:d=>{P.mode=d.m;if(d.m==="rnd")P.sel=tdraw(capG(grpMin()),P.nb);P.per=null;render()},
+ patt:()=>{P.grp=actifs().filter(e=>attendu(e,P.date)===1).map(e=>e.id);const m=capG(grpMin());P.sel=P.sel.filter(id=>S.techniques[id]&&lv(S.techniques[id])<=m);if(P.mode==="rnd")P.sel=tdraw(m,P.nb);P.per=null;render()},
  pagain:()=>{P.sel=tdraw(capG(grpMin()),P.nb);P.per=null;render()},
  pper:()=>{P.per={};P.open=P.grp[0]||null;render()},
  pextra:d=>{const e=S.eleves[d.id],p=P.per[d.id],m=capG(e.grade);const pool=vals("techniques").filter(t=>lv(t)<=m&&!p.t.includes(t.id)).sort((a,b)=>lv(b)-lv(a)||Math.random()-.5).slice(0,6).sort(()=>Math.random()-.5).slice(0,2);p.t.push(...pool.map(t=>t.id));P.open=d.id;render();toast(pool.length?pool.length+" technique(s) ajoutée(s)":"Plus rien à ajouter à son niveau")},

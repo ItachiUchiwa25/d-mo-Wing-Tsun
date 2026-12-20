@@ -54,7 +54,7 @@ export function startEleve(api, eleveId, uid) {
     }).join("")}</div>` : '<p class="empty">Aucun stage prévu pour le moment.</p>'}`;
   };
   V.profil = () => `<h2>Mes coordonnées</h2><div class="card mb" style="margin-top:14px">
-    ${[["Nom", `${me.prenom || ""} ${me.nom || ""}`], ["Téléphone", me.tel], ["E-mail", me.email], ["Adresse", me.adresse], ["Contact d'urgence", me.urgence], ["Inscrit depuis", fd(me.inscription)], ["Cotisation", me.cotisation + (me.cotisationEcheance ? " (jusqu'au " + fd(me.cotisationEcheance) + ")" : "")], ["Assurance", me.assurance ? "jusqu'au " + fd(me.assurance) : "—"]].map(([k, v]) => `<p style="margin:0"><span class="small mute">${k}</span><br>${esc(v || "—")}</p>`).join("")}
+    ${[["Nom", `${me.prenom || ""} ${me.nom || ""}`], ["Téléphone", me.tel], ["E-mail", me.email], ["Adresse", me.adresse], ["Contact d'urgence", me.urgence], ["Inscrit depuis", fd(me.inscription)], ["Formule", { "2": "2 cours par semaine", "1": "1 cours par semaine, jour au choix", j1: "1 cours par semaine, le lundi", j2: "1 cours par semaine, le mardi", j3: "1 cours par semaine, le mercredi", j4: "1 cours par semaine, le jeudi", j5: "1 cours par semaine, le vendredi", j6: "1 cours par semaine, le samedi", j0: "1 cours par semaine, le dimanche" }[me.formule || "2"]], ["Cotisation", me.cotisation + (me.cotisationEcheance ? " (jusqu'au " + fd(me.cotisationEcheance) + ")" : "")], ["Assurance", me.assurance ? "jusqu'au " + fd(me.assurance) : "—"]].map(([k, v]) => `<p style="margin:0"><span class="small mute">${k}</span><br>${esc(v || "—")}</p>`).join("")}
     <p class="small mute">Une erreur ? Préviens Seb, il la corrigera dans ta fiche.</p></div>`;
 
   function render() {
