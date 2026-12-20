@@ -79,7 +79,7 @@ function authScreen(tab = "in", msg = "") {
   $("main").innerHTML = `<div class="auth"><form class="card" id="af">
     <h2>${tab === "in" ? "Connexion" : "Créer mon compte"}</h2>
     <label>E-mail<input id="a_mail" type="email" autocomplete="email" required></label>
-    <label>Mot de passe<input id="a_pw" type="password" autocomplete="${tab === "in" ? "current-password" : "new-password"}" minlength="6" required></label>
+    <label>Mot de passe<span class="pwbox"><input id="a_pw" type="password" autocomplete="${tab === "in" ? "current-password" : "new-password"}" minlength="6" required><button type="button" id="a_eye" class="eye" aria-label="Afficher le mot de passe" aria-pressed="false">👁</button></span></label>
     ${tab === "up" ? `<label>Code d'accès donné par Seb<input id="a_code" autocomplete="off" placeholder="ABCD-EFGH" style="text-transform:uppercase"></label><p class="small mute" style="margin-top:-6px">Élève : entrez votre code. Professeur : laissez vide.</p>` : ""}
     <p class="err" id="a_err">${esc(msg)}</p>
     <button class="p">${tab === "in" ? "Se connecter" : "Créer mon compte"}</button>
@@ -87,6 +87,7 @@ function authScreen(tab = "in", msg = "") {
     ${tab === "in" ? `<button type="button" class="x" id="a_fg">Mot de passe oublié</button>` : ""}
   </form></div>`;
   $("a_sw").onclick = () => authScreen(tab === "in" ? "up" : "in", "");
+  $("a_eye").onclick = () => { const i = $("a_pw"), show = i.type === "password"; i.type = show ? "text" : "password"; $("a_eye").setAttribute("aria-pressed", show); $("a_eye").setAttribute("aria-label", show ? "Masquer le mot de passe" : "Afficher le mot de passe"); $("a_eye").textContent = show ? "🙈" : "👁"; i.focus(); };
   if ($("a_fg")) $("a_fg").onclick = async () => {
     const m = $("a_mail").value.trim();
     if (!m) { $("a_err").textContent = "Entrez d'abord votre e-mail."; return; }
