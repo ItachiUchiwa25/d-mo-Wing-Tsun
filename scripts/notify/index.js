@@ -2,10 +2,12 @@
 // 1. Envoie une notification pour chaque nouveau message (de Seb, d'un rappel, ou d'un élève vers les profs).
 // 2. Une fois par jour, à partir de 9h (heure de Bruxelles) : crée les rappels d'assurance, de cotisation et de stage.
 // Le dépôt est public : ce script n'écrit JAMAIS de nom, de texte de message ou d'e-mail dans les journaux, seulement des nombres.
-const admin = require("firebase-admin");
+const { initializeApp, applicationDefault } = require("firebase-admin/app");
+const { getFirestore, FieldValue } = require("firebase-admin/firestore");
+const { getMessaging } = require("firebase-admin/messaging");
 
-admin.initializeApp({ credential: admin.credential.applicationDefault(), projectId: "wing-tsun-loverval" });
-const db = admin.firestore();
+initializeApp({ credential: applicationDefault(), projectId: "wing-tsun-loverval" });
+const db = getFirestore();
 const TZ = "Europe/Brussels";
 const pad = (n) => String(n).padStart(2, "0");
 function brussels(offsetDays = 0) {
@@ -25,13 +27,13 @@ async function tokensFor(q) {
 let sent = 0, failed = 0;
 async function push(list, title, body, url) {
   if (!list.length) return;
-  const res = await admin.messaging().sendEach(list.map(({ t }) => ({ token: t, notification: { title, body }, data: { url }, webpush: { fcmOptions: { link: url } } })));
+  const res = await getMessaging().sendEach(list.map(({ t }) => ({ token: t, notification: { title, body }, data: { url }, webpush: { fcmOptions: { link: url } } })));
   sent += res.successCount; failed += res.failureCount;
   // Retire les jetons qui ne marchent plus (appli désinstallée, notifications coupées).
   await Promise.all(res.responses.map((r, i) => {
     const code = r.error?.code || "";
     return code.includes("registration-token-not-registered") || code.includes("invalid-argument")
-      ? list[i].ref.update({ fcmTokens: admin.firestore.FieldValue.arrayRemove(list[i].t) }) : null;
+      ? list[i].ref.update({ fcmTokens: FieldValue.arrayRemove(list[i].t) }) : null;
   }));
 }
 
