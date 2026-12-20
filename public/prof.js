@@ -130,7 +130,7 @@ V.accueil=()=>{
   <p class="hbig"><b>${sur.length}</b> élève${sur.length>1?"s":""} attendu${sur.length>1?"s":""}${may.length?` <span class="small mute">+ ${may.length} peut-être</span>`:""}</p><p class="small mute" style="margin:-4px 0 12px">Selon la formule de chaque élève (1 ou 2 cours par semaine).</p>
   <button class="p hbtn" data-a="appel">Faire l'appel</button></section>
  <section class="card hcard"><h3>Prochain stage</h3>${stg?`<p style="margin:0"><b>${esc(stg.titre)}</b> · ${esc(fds(stg.date))}</p>
-  <p class="hbig"><b>${ins.length}</b> / ${Number(stg.places)||20} ont confirmé</p><div class="hchips">${ins.map(chip).join("")||'<span class="small mute">Personne pour l\'instant.</span>'}</div><a href="#stages" class="small">Voir le stage</a>`:'<p class="mute small">Aucun stage à venir.</p><a href="#stages" class="small">Créer un stage</a>'}</section>
+  <p class="hbig"><b>${ins.length}</b> inscrit${ins.length>1?"s":""}</p><div class="hchips">${ins.map(chip).join("")||'<span class="small mute">Personne pour l\'instant.</span>'}</div><a href="#stages" class="small">Voir le stage</a>`:'<p class="mute small">Aucun stage à venir.</p><a href="#stages" class="small">Créer un stage</a>'}</section>
  <div class="hper"><span class="small mute">Période :</span><button type="button" class="${hp===30?"on":""}" data-a="hper" data-d="30">1 mois</button><button type="button" class="${hp===91?"on":""}" data-a="hper" data-d="91">3 mois</button></div>
  <section class="card hcard"><h3>Présences par élève · ${lbl}</h3>
   ${st.length?`<ul class="hlist">${st.map(([e,s])=>`<li data-a="fiche" data-id="${esc(e.id)}" style="cursor:pointer"><span><b>${esc(nom(e))}</b><br><span class="small mute">${s.p} présence${s.p>1?"s":""}${s.last?" · dernière "+esc(fds(s.last)):""}</span></span><span class="hpct"><span class="pr ${s.ass!==null&&s.ass<50?"low":""}"><i style="width:${s.ass||0}%"></i></span><b>${s.ass===null?"—":s.ass+"%"}</b></span></li>`).join("")}</ul>`:'<p class="mute small">Aucun élève.</p>'}
@@ -232,9 +232,9 @@ V.materiel=()=>{
 V.stages=()=>{
  const st=vals("stages").sort((a,b)=>a.date<b.date?1:-1);
  return `<div class="bar"><h2>Stages &amp; événements</h2><button class="p" data-a="newStage">+ Nouveau stage</button></div>
- ${st.length?`<div class="grid">${st.map(s=>{const n=(s.inscrits||[]).length,p=Number(s.places)||20,past=s.date<today();const r=[30,7,1].map(j=>[j,addDays(s.date,-j)]);
-  return `<div class="card"><h3>${esc(s.titre)}</h3><p>${esc(fd(s.date))} · ${esc(s.heure||"")}<br><span class="small mute">${[s.lieu||cfg().adresse,s.prix?s.prix+" €":""].filter(Boolean).map(esc).join(" · ")}</span></p>
-  <div class="pr g"><i style="width:${Math.min(100,n/p*100)}%"></i></div><p class="small"><b>${n} / ${p}</b> inscrits · ${Number(s.heures)||Number(cfg().heuresStage)||5} h comptées pour le grade</p>
+ ${st.length?`<div class="grid">${st.map(s=>{const n=(s.inscrits||[]).length,past=s.date<today();const r=[30,7,1].map(j=>[j,addDays(s.date,-j)]);
+  return `<div class="card"><h3>${esc(s.titre)}</h3><p>${esc(fd(s.date))} · ${esc(s.heure||"")}<br><span class="small mute">${[s.lieu||cfg().adresse,s.prix?"stage "+s.prix+" €":"",s.prixPassage?"passage de grade "+s.prixPassage+" €":""].filter(Boolean).map(esc).join(" · ")}</span></p>
+  <p class="small"><b>${n}</b> inscrit${n>1?"s":""} · ${Number(s.heures)||Number(cfg().heuresStage)||5} h comptées pour le grade</p>
   ${past?'<p class="tag mute">terminé</p>':`<p class="small">Rappels : ${r.map(([j,d])=>`<span class="${d<today()?"mute":""}">J-${j} (${esc(fds(d))})</span>`).join(" · ")} ${s.rappels===false?'<span class="tag bad">désactivés</span>':""}</p>`}
   <div class="bar" style="margin:0"><button class="s" data-a="editStage" data-id="${esc(s.id)}">Inscriptions &amp; détails</button>${past?"":`<button class="s" data-a="rappel" data-id="${esc(s.id)}">Copier le rappel</button>`}</div></div>`}).join("")}</div>`:'<p class="empty">Aucun stage. Créez le premier.</p>'}`};
 
@@ -399,10 +399,10 @@ function matM(id){const m=id?S.materiel[id]:{quantite:1,etat:"Bon"};if(!m)return
  <label>Notes<textarea id="m_n">${esc(m.notes)}</textarea></label></div>
  <div class="mf">${id?`<button type="button" data-a="delMat" data-id="${esc(id)}">Supprimer</button>`:""}<span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="p" data-a="saveMat" data-id="${esc(id||"")}">Enregistrer</button></div></form>`,{t:"mat",id})}
 
-function stageM(id){const c=cfg(),s=id?S.stages[id]:{date:addDays(today(),30),heure:"10h00 – 16h00",lieu:c.adresse,places:20,prix:String(c.prixStage),heures:c.heuresStage,inscrits:[],rappels:true};if(!s)return;
+function stageM(id){const c=cfg(),s=id?S.stages[id]:{date:addDays(today(),30),heure:"10h00 – 16h00",lieu:c.adresse,prix:String(c.prixStage),prixPassage:String(c.prixPassage),heures:c.heuresStage,inscrits:[],rappels:true};if(!s)return;
  const ins=new Set(s.inscrits||[]),prs=new Set(s.presents||s.inscrits||[]),past=s.date<=today();
  openM(`<form method="dialog">${head(id?esc(s.titre):"Nouveau stage")}<div class="mb"><label>Titre<input id="s_tit" value="${esc(s.titre)}" placeholder="Ex. Stage Chi Sao"></label>
- <div class="f2"><label>Date<input id="s_date" type="date" value="${esc(s.date)}"></label><label>Horaire<input id="s_h" value="${esc(s.heure)}"></label><label>Places<input id="s_pl" type="number" min="1" value="${Number(s.places)||20}"></label><label>Tarif (€)<input id="s_px" value="${esc(s.prix)}"></label><label>Heures comptées pour le grade<input id="s_hr" type="number" min="0" step="0.5" value="${Number(s.heures)||Number(c.heuresStage)||5}"></label></div>
+ <div class="f2"><label>Date<input id="s_date" type="date" value="${esc(s.date)}"></label><label>Horaire<input id="s_h" value="${esc(s.heure)}"></label><label>Prix du stage (€)<input id="s_px" type="number" min="0" value="${esc(s.prix)}"></label><label>Prix si passage de grade (€)<input id="s_pg" type="number" min="0" value="${esc(s.prixPassage??c.prixPassage)}"></label><label>Heures comptées pour le grade<input id="s_hr" type="number" min="0" step="0.5" value="${Number(s.heures)||Number(c.heuresStage)||5}"></label></div>
  <label>Adresse<input id="s_lieu" value="${esc(s.lieu)}"></label>
  <label>Lien vers l'affiche ou le document (facultatif)<input id="s_doc" type="url" value="${esc(s.doc)}" placeholder="https://…"></label>
  <label><input id="s_rap" type="checkbox" ${s.rappels!==false?"checked":""} style="width:auto"> Rappels J-30 / J-7 / J-1 activés</label>
@@ -489,7 +489,7 @@ const A={
  newStage:()=>stageM(null),editStage:d=>stageM(d.id),
  ptg:(d,b)=>{const s=new Set(modal.prs||modal.ins);s.has(d.id)?s.delete(d.id):s.add(d.id);modal.prs=[...s];b.classList.toggle("on")},
  itg:(d,b)=>{const s=new Set(modal.ins);s.has(d.id)?s.delete(d.id):s.add(d.id);modal.ins=[...s];b.classList.toggle("on");$("icnt").textContent=s.size},
- async saveStage(d){if(!fv("s_tit")){toast("Indiquez un titre");return}const u=fv("s_doc");await save("stages",{...(d.id?S.stages[d.id]:{}),...(d.id?{id:d.id}:{}),titre:fv("s_tit"),date:fv("s_date"),heure:fv("s_h"),places:Number(fv("s_pl"))||20,prix:fv("s_px"),lieu:fv("s_lieu"),doc:/^https:\/\//.test(u)?u:"",rappels:$("s_rap").checked,heures:Number(fv("s_hr"))||0,inscrits:modal.ins,...(modal.prs?{presents:modal.prs}:{})});closeM();toast("Stage enregistré")},
+ async saveStage(d){if(!fv("s_tit")){toast("Indiquez un titre");return}const u=fv("s_doc");await save("stages",{...(d.id?S.stages[d.id]:{}),...(d.id?{id:d.id}:{}),titre:fv("s_tit"),date:fv("s_date"),heure:fv("s_h"),prix:fv("s_px"),prixPassage:fv("s_pg"),lieu:fv("s_lieu"),doc:/^https:\/\//.test(u)?u:"",rappels:$("s_rap").checked,heures:Number(fv("s_hr"))||0,inscrits:modal.ins,...(modal.prs?{presents:modal.prs}:{})});closeM();toast("Stage enregistré")},
  async delStage(d){if(await confirmM("Supprimer ce stage ?")){await del("stages",d.id);closeM()}},
  async addMsg(d){const t=fv("m_txt");if(!t){toast("Écrivez le message");return}
   api.add("messages",{eleveId:d.id,de:"prof",type:fv("m_type"),date:fv("m_date")||today(),texte:t,lu:false,cree:new Date().toISOString()});toast("Message envoyé à l'élève");setTimeout(()=>fiche(d.id,"msg"),200)},
@@ -498,7 +498,7 @@ const A={
  async rcopy(d){const x=dues()[d.i];if(!x)return;try{await navigator.clipboard.writeText(rmsg(x));toast("Message copié")}catch{toast("Copie refusée par le navigateur")}},
  async rsent(d){const x=dues()[d.i];if(!x)return;await save("eleves",{...x.e,["rappel_"+x.k]:{d:x.d||"att",le:today()}});toast("Rappel marqué comme envoyé")},
  async rappel(d){const s=S.stages[d.id],ad=s.lieu||cfg().adresse,n=Math.round((pd(s.date)-pd(today()))/864e5);
-  const txt=`🥋 ${s.titre}\n📅 ${fd(s.date)} (dans ${n} jour${n>1?"s":""}) · ${s.heure||""}\n📍 ${ad}${ad?"\n🚗 Waze : https://waze.com/ul?q="+encodeURIComponent(ad)+"&navigate=yes":""}${s.doc?"\n📄 "+s.doc:""}\n${s.prix?"💶 "+s.prix+" €\n":""}Places : ${(s.inscrits||[]).length} / ${s.places||20}. Réponds pour t'inscrire !`;
+  const txt=`🥋 ${s.titre}\n📅 ${fd(s.date)} (dans ${n} jour${n>1?"s":""}) · ${s.heure||""}\n📍 ${ad}${ad?"\n🚗 Waze : https://waze.com/ul?q="+encodeURIComponent(ad)+"&navigate=yes":""}${s.doc?"\n📄 "+s.doc:""}\n${s.prix?"💶 Stage : "+s.prix+" €"+(s.prixPassage?" · passage de grade : "+s.prixPassage+" €":"")+"\n":""}Déjà ${(s.inscrits||[]).length} inscrit${(s.inscrits||[]).length>1?"s":""}. Réponds pour t'inscrire !`;
   try{await navigator.clipboard.writeText(txt);toast("Message copié : collez-le dans le groupe WhatsApp")}catch{toast("Copie refusée par le navigateur")}},
 };
 document.addEventListener("click",ev=>{const b=ev.target.closest("[data-a]");if(!b)return;const f=A[b.dataset.a];if(!f)return;ev.preventDefault();Promise.resolve(f(b.dataset,b)).catch(()=>{})});

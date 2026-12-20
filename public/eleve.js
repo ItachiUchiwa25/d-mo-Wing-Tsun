@@ -46,8 +46,8 @@ export function startEleve(api, eleveId, uid) {
     const st = Object.values(stages).filter((s) => s.date >= today()).sort((a, b) => (a.date < b.date ? -1 : 1));
     return `<div class="bar"><h2>Stages à venir</h2></div>${st.length ? `<div class="grid">${st.map((s) => {
       const ins = (s.inscrits || []).includes(eleveId), ad = s.lieu || cfg.adresse || "";
-      return `<div class="card"><h3>${esc(s.titre)}</h3><p>${esc(fd(s.date))} · ${esc(s.heure || "")}<br><span class="small mute">${[ad, s.prix ? s.prix + " €" : ""].filter(Boolean).map(esc).join(" · ")}</span></p>
-      <p class="small">${(s.inscrits || []).length} / ${Number(s.places) || 20} inscrits · compte ${Number(s.heures) || 5} h pour ton grade</p>
+      return `<div class="card"><h3>${esc(s.titre)}</h3><p>${esc(fd(s.date))} · ${esc(s.heure || "")}<br><span class="small mute">${[ad, s.prix ? "stage " + s.prix + " €" : "", s.prixPassage ? "passage de grade " + s.prixPassage + " €" : ""].filter(Boolean).map(esc).join(" · ")}</span></p>
+      <p class="small">${(s.inscrits || []).length} inscrit${(s.inscrits || []).length > 1 ? "s" : ""} · compte ${Number(s.heures) || 5} h pour ton grade</p>
       <div class="bar" style="margin:0"><button class="${ins ? "" : "p"}" data-st="${esc(s.id)}">${ins ? "Me désinscrire" : "M'inscrire"}</button>
       ${ad ? `<a href="https://waze.com/ul?q=${encodeURIComponent(ad)}&navigate=yes" target="_blank" rel="noopener">Itinéraire Waze</a>` : ""}
       ${s.doc && /^https:\/\//.test(s.doc) ? `<a href="${esc(s.doc)}" target="_blank" rel="noopener">Affiche</a>` : ""}</div>${ins ? '<p class="ok small">Tu es inscrit.</p>' : ""}</div>`;
