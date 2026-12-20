@@ -190,6 +190,8 @@ onAuthStateChanged(auth, (user) => {
   stopUser?.(); stopUser = null;
   if (!user) { if (started) location.reload(); welcome(); return; }
   $("btnOut").onclick = () => signOut(auth);
+  // Les notifications ne sont pas encore branchées (clé VAPID + envoi automatique, qui demande le forfait Blaze) : bouton caché d'ici là.
+  $("btnNotif").hidden = !self.VAPID_KEY || self.VAPID_KEY === "A_REMPLIR";
   $("btnNotif").onclick = () => enablePush(user.uid);
   if (localStorage.getItem("wt-push") === "1" && self.Notification?.permission === "granted") $("btnNotif").textContent = "Notifications activées";
   stopUser = onSnapshot(doc(db, "users", user.uid), async (d) => {
