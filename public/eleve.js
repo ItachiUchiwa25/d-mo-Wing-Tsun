@@ -13,15 +13,16 @@ export function startEleve(api, eleveId, uid) {
   const gname = (g) => (!g ? "Débutant" : `${g}${g == 1 ? "er" : "e"} grade élève`);
   const SL = { P: "Présent", E: "Excusé", A: "Absent" }, SC = { P: "ok", E: "warn", A: "bad" };
 
-  let me = null, msgs = {}, stages = {}, cfg = {};
+  let me = null, msgs = {}, stages = {}, cfg = {}, cmds = {};
   // Réponse en cours (id du message de Seb). Peut venir du bouton « Répondre » d'une notification.
   let repId = sessionStorage.getItem("wt-rep") || "";
   sessionStorage.removeItem("wt-rep");
-  $("nav").innerHTML = [["accueil", "Ma progression"], ["messages", "Messages"], ["stages", "Stages"], ["profil", "Mes coordonnées"]].map(([h, l]) => `<a href="#${h}">${l}</a>`).join("");
+  $("nav").innerHTML = [["accueil", "Ma progression"], ["messages", "Messages"], ["stages", "Stages"], ["commandes", "Vêtements"], ["profil", "Mes coordonnées"]].map(([h, l]) => `<a href="#${h}">${l}</a>`).join("");
 
   api.watchDoc("eleves", eleveId, (d) => { me = d; render(); });
   api.watch("messages", (o) => { msgs = o; render(); }, api.query("messages", "eleveId", eleveId));
   api.watch("stages", (o) => { stages = o; render(); });
+  api.watch("commandes", (o) => { cmds = o; render(); }, api.query("commandes", "eleveId", eleveId));
   api.watchDoc("config", "club", (d) => { cfg = d || {}; render(); });
 
   const V = {};
@@ -70,6 +71,32 @@ export function startEleve(api, eleveId, uid) {
       ${ad ? `<a href="https://waze.com/ul?q=${encodeURIComponent(ad)}&navigate=yes" target="_blank" rel="noopener">Itinéraire Waze</a>` : ""}
       ${s.doc && /^https:\/\//.test(s.doc) ? `<a href="${esc(s.doc)}" target="_blank" rel="noopener">Affiche</a>` : ""}</div>${ins ? '<p class="ok small">Tu es inscrit, à bientôt au stage !</p>' : ""}</div>`;
     }).join("")}</div>` : '<p class="empty">Aucun stage prévu pour le moment.</p>'}`;
+  };
+  // Vêtements : l'élève choisit sur la boutique de la fédération, colle le lien et suit sa commande.
+  const SHOP = "https://ewto-shop.de/";
+  const CSTEPS = [["paye", "Payée à Seb"], ["federation", "Commandée à la fédération"], ["recu", "Arrivée au club"], ["donne", "Remise"]];
+  const okUrl = (u) => /^https:\/\//.test(u || "");
+  const eur = (n) => (Math.round(n * 100) / 100).toLocaleString("fr-BE", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + " €";
+  V.commandes = () => {
+    const l = Object.values(cmds).sort((a, b) => ((a.cree || "") < (b.cree || "") ? 1 : -1)), cours = l.filter((c) => !c.donne), fini = l.filter((c) => c.donne);
+    const card = (c) => { const t = (Number(c.prix) || 0) * (Number(c.quantite) || 1), n = CSTEPS.findIndex(([k]) => !c[k]);
+      return `<div class="card cmd" style="margin-bottom:10px"><p class="small mute" style="margin:0">Commandée le ${esc(fds(c.date))}</p>
+      <p style="margin:4px 0 0"><b>${okUrl(c.lien) ? `<a href="${esc(c.lien)}" target="_blank" rel="noopener">${esc(c.article)}</a>` : esc(c.article)}</b>${c.taille ? ` · taille <b>${esc(c.taille)}</b>` : ""}${Number(c.quantite) > 1 ? ` · ×${Number(c.quantite)}` : ""}${t ? ` · ${eur(t)}` : ""}</p>
+      <div class="csteps">${CSTEPS.map(([k, lb], i) => `<div class="cstep ${c[k] ? "on" : ""}"><span>${c[k] ? "✓" : i + 1}</span>${lb}${c[k] ? `<small>${esc(fds(c[k]))}</small>` : ""}</div>`).join("")}</div>
+      <p class="small ${n === 2 ? "" : "mute"}" style="margin:8px 0 0">${n === -1 ? "✅ Tu as reçu ta commande." : n === 0 ? `À payer à Seb${t ? ` : <b>${eur(t)}</b>` : ""}. Il la commande ensuite à la fédération.` : n === 1 ? "Payée, merci ! Seb la commande à la fédération." : n === 2 ? "Commandée, elle arrive bientôt au club." : "🎉 Elle est arrivée au club : Seb te la donne au prochain cours."}</p>
+      ${!c.paye && !c.federation ? `<div class="bar" style="margin:8px 0 0"><button type="button" class="s" data-annul="${esc(c.id)}">Annuler la commande</button></div>` : ""}</div>`; };
+    return `<div class="bar"><h2>Vêtements</h2></div>
+    <div class="card mb" style="margin-bottom:18px"><h3 style="margin-top:0">Commander un vêtement</h3>
+    <ol class="small" style="margin:0 0 10px;padding-left:20px"><li>Ouvre la boutique de la fédération et choisis ton article.</li><li>Copie l'adresse de la page de l'article (ou note simplement son nom).</li><li>Reviens ici et remplis la commande : Seb s'occupe du reste.</li></ol>
+    <a class="btn p" href="${SHOP}" target="_blank" rel="noopener" style="margin-bottom:12px">🛒 Ouvrir la boutique EWTO</a>
+    <form id="cmdf" style="display:grid;gap:10px">
+    <label>Article<input id="c_art" required placeholder="Ex. Pantalon EWTO noir"></label>
+    <label>Lien de l'article (facultatif)<input id="c_lien" type="url" inputmode="url" placeholder="Colle ici l'adresse de la page"></label>
+    <div class="f2"><label>Taille<input id="c_tai" placeholder="Ex. M, 170, 42"></label><label>Quantité<input id="c_q" type="number" min="1" value="1"></label><label>Prix affiché (€)<input id="c_px" type="number" min="0" step="0.01" placeholder="Facultatif"></label></div>
+    <label>Remarque pour Seb (facultatif)<textarea id="c_rem" placeholder="Ex. couleur, flocage…"></textarea></label>
+    <button class="p">Envoyer ma commande à Seb</button><p class="small mute" style="margin:0">Tu paies Seb, il commande à la fédération et te prévient quand elle arrive.</p></form></div>
+    <h3>Mes commandes en cours</h3>${cours.length ? cours.map(card).join("") : '<p class="empty">Aucune commande en cours.</p>'}
+    ${fini.length ? `<details><summary class="small">Commandes reçues (${fini.length})</summary>${fini.map(card).join("")}</details>` : ""}`;
   };
   V.profil = () => `<h2>Mes coordonnées</h2>
     <form class="card mb" id="coord" style="margin-top:14px"><p style="margin:0 0 8px"><b>${esc(`${me.prenom || ""} ${me.nom || ""}`)}</b></p>
@@ -135,6 +162,27 @@ export function startEleve(api, eleveId, uid) {
     const r = ev.target.closest("[data-rep]"), e = ev.target.closest("[data-eff]");
     if (r) { if ($("r_txt")) $("r_txt").value = ""; repId = r.dataset.rep; render(); return; }
     if (e) { api.update("messages", e.dataset.eff, { efface: true }); if (repId === e.dataset.eff) repId = ""; toast("Message effacé"); return; }
+  });
+  document.addEventListener("submit", (ev) => {
+    if (ev.target.id !== "cmdf") return;
+    ev.preventDefault();
+    const v = (i) => $(i).value.trim(), art = v("c_art"), lien = v("c_lien"), px = v("c_px");
+    if (!art) { toast("Indique l'article"); return; }
+    if (lien && !okUrl(lien)) { toast("Le lien doit commencer par https://"); return; }
+    const o = { eleveId, de: "eleve", article: art, lien, taille: v("c_tai"), quantite: Math.max(1, Number(v("c_q")) || 1), prix: px === "" ? "" : Number(px), remarque: v("c_rem"), date: today(), cree: new Date().toISOString(), uid };
+    api.add("commandes", o);
+    // Prévient Seb (Accueil + notification)
+    api.add("messages", { eleveId, de: "eleve", type: "Commande", texte: `${art}${o.taille ? " · taille " + o.taille : ""}${o.quantite > 1 ? " · ×" + o.quantite : ""}${o.prix !== "" ? " · " + eur(o.prix * o.quantite) : ""}${o.remarque ? "\n" + o.remarque : ""}`, date: today(), lu: false, cree: o.cree, uid });
+    ev.target.reset();
+    toast("Commande envoyée à Seb");
+    render();
+  });
+  document.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-annul]");
+    if (!b) return;
+    if (!confirm("Annuler cette commande ?")) return;
+    api.del("commandes", b.dataset.annul);
+    toast("Commande annulée");
   });
   document.addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-st]");

@@ -2,7 +2,7 @@
 export function startProf(api){
 
 const CATS=["Formes","Chi Sao","Mouvements de bras","Déplacements","Défenses","Sparring","Jambes et armes"];
-const COLS=["eleves","notes","techniques","materiel","cours","stages","config","messages","demandes","inscriptions","passeports"];let NOTES={};
+const COLS=["eleves","notes","techniques","materiel","cours","stages","config","messages","demandes","inscriptions","passeports","commandes"];let NOTES={};
 const DEF_CFG={nom:"Wing Tsun Loverval",adresse:"",horaire:"Lundi et jeudi, 20h00 – 22h00",jours:[1,4],duree:120,heures:{0:90,1:90,2:90,3:90,4:90,5:90,6:90,7:90,8:90,9:90,10:90,11:90,12:90},prixStage:45,prixPassage:15,heuresStage:5};
 const S={};COLS.forEach(c=>S[c]={});
 let loaded=new Set(),view="accueil";
@@ -158,6 +158,7 @@ V.accueil=()=>{
  ${(()=>{const w=vals("messages").filter(m=>m.de==="eleve"&&!m.lu&&S.eleves[m.eleveId]).sort((a,b)=>(a.cree||"")<(b.cree||"")?1:-1);return w.length?`<section class="card hcard al"><h3>De la part des élèves (${w.length})</h3><ul class="hlist">${w.map(m=>`<li><span><b>${esc(nom(S.eleves[m.eleveId]))}</b> · <span class="small mute">${esc(m.type||"Message")} · ${esc(fds(m.date))}</span>${m.citation?`<br><span class="small mute">En réponse à : « ${esc(m.citation)} »</span>`:""}<br><span class="small" style="white-space:pre-wrap">${esc(m.texte)}</span></span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="s" data-a="mRep" data-id="${esc(m.id)}" data-e="${esc(m.eleveId)}">Répondre</button><button class="s" data-a="mVu" data-id="${esc(m.id)}">Vu</button></span></li>`).join("")}</ul></section>`:""})()}
  ${vals("inscriptions").length?`<a href="#eleves" class="card hcard al" style="color:inherit;text-decoration:none"><b>${vals("inscriptions").length}</b> nouvelle${vals("inscriptions").length>1?"s":""} inscription${vals("inscriptions").length>1?"s":""} à activer</a>`:""}
  ${vals("demandes").length?`<a href="#reglages" class="card hcard al" style="color:inherit;text-decoration:none"><b>${vals("demandes").length}</b> demande d'accès professeur à accepter</a>`:""}
+ ${(()=>{const k=cmdCounts(),p=[[k.enc,"à encaisser auprès de l'élève"],[k.fed,"à payer à la fédération"],[k.rem,"à donner à l'élève"]].filter(x=>x[0].length).map(([a,l])=>`<b>${a.length}</b> ${l}`);return p.length?`<a href="#commandes" class="card hcard al" style="color:inherit;text-decoration:none">👕 Vêtements : ${p.join(" · ")}</a>`:""})()}
  ${nd?`<a href="#rappels" class="card hcard al" style="color:inherit;text-decoration:none"><b>${nd}</b> rappel${nd>1?"s":""} cotisation / assurance à envoyer</a>`:""}
  </div>`};
 let fq="",fg="",fs="actifs";
@@ -256,6 +257,35 @@ V.materiel=()=>{
  return `<div class="bar"><h2>Matériel</h2><button class="p" data-a="newMat">+ Article</button><button data-a="csvMat">Export CSV</button></div>
  <div class="kpis"><div class="card kpi"><b>${m.length}</b><span>articles</span></div><div class="card kpi"><b>${tot}</b><span>pièces au total</span></div><div class="card kpi ${m.some(x=>x.etat==="À remplacer")?"al":""}"><b>${m.filter(x=>x.etat==="À remplacer").length}</b><span>à remplacer</span></div><div class="card kpi"><b>${m.filter(x=>x.pretA).length}</b><span>prêtés</span></div></div>
  ${m.length?`<table class="stack"><thead><tr><th>Article</th><th>Catégorie</th><th>Quantité</th><th>État</th><th>Emplacement</th><th>Prêté à</th></tr></thead><tbody>${m.map(x=>{const low=Number(x.seuil)>0&&Number(x.quantite)<=Number(x.seuil);return `<tr class="cl" data-a="editMat" data-id="${esc(x.id)}"><td><b>${esc(x.nom)}</b></td><td>${esc(x.categorie||"")}</td><td class="${low?"bad":""}">${Number(x.quantite)||0}${low?" (stock bas)":""}</td><td><span class="tag ${x.etat==="Bon"?"ok":x.etat==="Usé"?"warn":"bad"}">${esc(x.etat||"Bon")}</span></td><td>${esc(x.emplacement||"")}</td><td>${x.pretA&&S.eleves[x.pretA]?esc(nom(S.eleves[x.pretA])):"—"}</td></tr>`}).join("")}</tbody></table>`:'<p class="empty">Aucun matériel enregistré.</p>'}`};
+
+/* ---------- Vêtements : commandes des élèves (boutique de la fédération) ---------- */
+const SHOP="https://ewto-shop.de/";
+const CSTEPS=[["paye","Payé par l'élève"],["federation","Payé à la fédération"],["recu","Reçu de la fédération"],["donne","Donné à l'élève"]];
+const cmdTot=c=>Math.round((Number(c.prix)||0)*(Number(c.quantite)||1)*100)/100;
+const eur=n=>(Math.round(n*100)/100).toLocaleString("fr-BE",{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})+" €";
+const okUrl=u=>/^https:\/\//.test(u||"");
+function cmdCounts(){const c=vals("commandes");return{enc:c.filter(x=>!x.paye),fed:c.filter(x=>!x.federation),att:c.filter(x=>x.federation&&!x.recu),rem:c.filter(x=>x.recu&&!x.donne)}}
+let cflt="cours";
+V.commandes=()=>{const k=cmdCounts(),all=vals("commandes").sort((a,b)=>(a.cree||"")<(b.cree||"")?1:-1),l=cflt==="cours"?all.filter(c=>!c.donne):all,
+ fedSum=k.fed.filter(x=>x.paye).reduce((a,x)=>a+cmdTot(x),0);
+ return `<div class="bar"><h2>Vêtements</h2><button class="p" data-a="newCmd">+ Commande</button><a href="${SHOP}" target="_blank" rel="noopener" class="small">Boutique EWTO</a></div>
+ <div class="kpis"><div class="card kpi ${k.enc.length?"al":""}"><b>${k.enc.length}</b><span>pas encore payée${k.enc.length>1?"s":""} par l'élève</span></div><div class="card kpi ${k.fed.length?"al":""}"><b>${k.fed.length}</b><span>à payer à la fédération${fedSum?` (${eur(fedSum)} déjà encaissés)`:""}</span></div><div class="card kpi"><b>${k.att.length}</b><span>en attente de la fédération</span></div><div class="card kpi ${k.rem.length?"al":""}"><b>${k.rem.length}</b><span>à donner à l'élève</span></div></div>
+ <div class="hper" style="margin-bottom:12px"><button type="button" class="${cflt==="cours"?"on":""}" data-a="cFlt" data-f="cours">En cours</button><button type="button" class="${cflt==="tout"?"on":""}" data-a="cFlt" data-f="tout">Toutes</button></div>
+ ${l.length?`<div class="grid">${l.map(cmdCard).join("")}</div>`:`<p class="empty">${all.length?"Toutes les commandes ont été données aux élèves.":"Aucune commande. Les élèves commandent depuis leur espace (onglet Vêtements), ou ajoutez-en une avec « + Commande »."}</p>`}
+ <p class="small mute">Touchez une étape pour la cocher (avec la date du jour) ou la décocher. Quand vous cochez « Reçu de la fédération », l'élève reçoit un message : sa commande est arrivée.</p>`};
+function cmdCard(c){const e=S.eleves[c.eleveId],t=cmdTot(c);
+ return `<div class="card cmd"><div class="bar" style="margin:0"><span><b>${e?esc(nom(e)):"Élève supprimé"}</b> <span class="small mute">· ${esc(fds(c.date))}${c.de==="eleve"?" · par l'élève":""}</span></span><button class="s" data-a="editCmd" data-id="${esc(c.id)}">Modifier</button></div>
+ <p style="margin:8px 0 0"><b>${okUrl(c.lien)?`<a href="${esc(c.lien)}" target="_blank" rel="noopener">${esc(c.article)}</a>`:esc(c.article)}</b>${c.taille?` · taille <b>${esc(c.taille)}</b>`:""}${Number(c.quantite)>1?` · ×${Number(c.quantite)}`:""}${t?` · ${eur(t)}`:""}</p>
+ ${c.remarque?`<p class="small mute" style="margin:4px 0 0;white-space:pre-wrap">${esc(c.remarque)}</p>`:""}
+ <div class="csteps">${CSTEPS.map(([k,lb],i)=>`<button type="button" class="cstep ${c[k]?"on":""}" data-a="cStep" data-id="${esc(c.id)}" data-k="${k}"><span>${c[k]?"✓":i+1}</span>${lb}${c[k]?`<small>${esc(fds(c[k]))}</small>`:""}</button>`).join("")}</div></div>`}
+function cmdM(id){const c=id?S.commandes[id]:{quantite:1};if(!c)return;const arts=[...new Set(vals("commandes").map(x=>x.article).filter(Boolean))].sort();
+ openM(`<form method="dialog">${head(id?"Commande":"Nouvelle commande")}<div class="mb"><div class="f2">
+ <label>Élève<select id="c_el">${id?"":'<option value="">Choisir…</option>'}${actifs().concat(id&&S.eleves[c.eleveId]&&S.eleves[c.eleveId].actif===false?[S.eleves[c.eleveId]]:[]).map(e=>`<option value="${esc(e.id)}" ${c.eleveId===e.id?"selected":""}>${esc(nom(e))}</option>`).join("")}</select></label>
+ <label>Article<input id="c_art" list="carts" value="${esc(c.article)}" placeholder="Ex. Pantalon EWTO noir"><datalist id="carts">${arts.map(a=>`<option>${esc(a)}</option>`).join("")}</datalist></label>
+ <label>Taille<input id="c_tai" value="${esc(c.taille)}" placeholder="Ex. M, 170, 42"></label><label>Quantité<input id="c_q" type="number" min="1" value="${Number(c.quantite)||1}"></label>
+ <label>Prix à l'unité (€)<input id="c_px" type="number" min="0" step="0.01" value="${esc(c.prix)}"></label><label>Lien de l'article (boutique)<input id="c_lien" type="url" value="${esc(c.lien)}" placeholder="${SHOP}…"></label></div>
+ <label>Remarque<textarea id="c_rem">${esc(c.remarque)}</textarea></label><p class="small"><a href="${SHOP}" target="_blank" rel="noopener">Ouvrir la boutique EWTO</a></p></div>
+ <div class="mf">${id?`<button type="button" data-a="delCmd" data-id="${esc(id)}">Supprimer</button>`:""}<span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="p" data-a="saveCmd" data-id="${esc(id||"")}">Enregistrer</button></div></form>`,{t:"cmd",id})}
 
 V.stages=()=>{
  const st=vals("stages").sort((a,b)=>a.date<b.date?1:-1);
@@ -458,6 +488,14 @@ function exp(name,rows){const blob=new Blob(["\ufeff"+csv(rows)],{type:"text/csv
 /* ---------- Actions ---------- */
 const A={
  close:()=>closeM(),
+ newCmd:()=>cmdM(null),editCmd:d=>cmdM(d.id),cFlt:d=>{cflt=d.f;render()},
+ async saveCmd(d){const el=fv("c_el"),art=fv("c_art"),li=fv("c_lien");if(!el){toast("Choisissez l'élève");return}if(!art){toast("Indiquez l'article");return}if(li&&!okUrl(li)){toast("Le lien doit commencer par https://");return}
+  const o={...(d.id?S.commandes[d.id]:{date:today(),cree:new Date().toISOString(),de:"prof"}),eleveId:el,article:art,taille:fv("c_tai"),quantite:Math.max(1,Number(fv("c_q"))||1),prix:fv("c_px")===""?"":Number(fv("c_px")),lien:li,remarque:fv("c_rem")};if(d.id)o.id=d.id;
+  await save("commandes",o);closeM();toast("Commande enregistrée")},
+ async delCmd(d){if(await confirmM("Supprimer cette commande ?")){await del("commandes",d.id);closeM()}},
+ cStep(d){const c=S.commandes[d.id];if(!c)return;const k=d.k,on=!c[k],o={[k]:on?today():""};
+  if(on&&k==="recu"&&!c.avertie&&S.eleves[c.eleveId]){o.avertie=true;api.add("messages",{eleveId:c.eleveId,de:"prof",type:"Commande",date:today(),texte:`Bonne nouvelle : ta commande est arrivée au club ! ${c.article}${c.taille?" (taille "+c.taille+")":""}${Number(c.quantite)>1?" ×"+Number(c.quantite):""}. Je te la donne au prochain cours.`,lu:false,cree:new Date().toISOString()})}
+  api.update("commandes",c.id,o);toast((on?"✓ ":"Décoché : ")+CSTEPS.find(x=>x[0]===k)[1]+(on&&k==="recu"&&o.avertie?" · l'élève est prévenu":""))},
  async payOk(d){const e=S.eleves[d.id],m=PAY[e?.paiement];if(!m)return;const t=today(),base=e.cotisationEcheance&&e.cotisationEcheance>=addDays(t,-31)?e.cotisationEcheance:t,jusqu=addMonths(base,m[1]);
   await save("eleves",{...e,cotisationEcheance:jusqu,paiements:[...(e.paiements||[]).slice(-23),{le:t,jusqu}]});toast(`${nom(e)} : cotisation payée jusqu'au ${fd(jusqu)}`)},
  fiche:d=>fiche(d.id),newEleve:()=>fiche(null),

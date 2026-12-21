@@ -81,6 +81,20 @@ service cloud.firestore {
         && resource.data.get("inscrits", []).toSet().difference(request.resource.data.inscrits.toSet()).hasOnly([myEleve()]));
     }
 
+    // Vêtements commandés à la boutique de la fédération.
+    // L'élève crée sa commande (sans les étapes) et peut l'annuler tant qu'elle n'est ni payée ni commandée.
+    // Le professeur coche les étapes : payé par l'élève, payé à la fédération, reçu, donné.
+    match /commandes/{id} {
+      allow read: if isProf() || (myEleve() != null && resource.data.eleveId == myEleve());
+      allow create: if isProf() || (myEleve() != null && request.resource.data.eleveId == myEleve()
+        && request.resource.data.de == "eleve"
+        && request.resource.data.keys().hasOnly(["eleveId", "de", "article", "lien", "taille", "quantite", "prix", "remarque", "date", "cree", "uid"])
+        && request.resource.data.article is string && request.resource.data.article.size() > 0 && request.resource.data.article.size() < 300);
+      allow update: if isProf();
+      allow delete: if isProf() || (myEleve() != null && resource.data.eleveId == myEleve()
+        && resource.data.get("paye", "") == "" && resource.data.get("federation", "") == "");
+    }
+
     match /messages/{id} {
       allow read: if isProf() || (myEleve() != null && resource.data.eleveId == myEleve());
       allow create: if isProf() || (myEleve() != null && request.resource.data.eleveId == myEleve() && request.resource.data.de == "eleve");
