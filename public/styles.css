@@ -143,3 +143,5 @@ dialog::backdrop{background:#0009}
 div.cstep{cursor:default}
 a.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;font-weight:600;text-decoration:none;border:1px solid var(--line);background:var(--card);color:inherit}
 a.btn.p{background:var(--red);color:#fff;border-color:var(--red)}
+.cmd.cmdprof{border:2px solid var(--red);background:color-mix(in srgb,var(--red) 10%,var(--card))}
+.cmd.cmdprof>.bar b{color:var(--red)}

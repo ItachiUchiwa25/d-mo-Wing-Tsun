@@ -260,7 +260,8 @@ V.materiel=()=>{
 
 /* ---------- Vêtements : commandes des élèves (boutique de la fédération) ---------- */
 const SHOP="https://ewto-shop.de/";
-const PROFS=["Sébastian"]; // commandes pour un professeur (pas de fiche élève)
+const PROFS=["Sébastien"];
+const pourN=p=>p==="Sébastian"?"Sébastien":p||""; // ancienne orthographe // commandes pour un professeur (pas de fiche élève)
 const TAILLES=["S","M","L","XL","2XL","W-L","W-XL","W-2XL","Ü1","Ü2"]; // tailles de la boutique EWTO (W = femme, Ü = grandes tailles)
 const CSTEPS=[["paye","Payé par l'élève"],["federation","Payé à la fédération"],["recu","Reçu de la fédération"],["donne","Donné à l'élève"]];
 const cmdTot=c=>Math.round((Number(c.prix)||0)*(Number(c.quantite)||1)*100)/100;
@@ -268,7 +269,7 @@ const eur=n=>(Math.round(n*100)/100).toLocaleString("fr-BE",{minimumFractionDigi
 const okUrl=u=>/^https:\/\//.test(u||"");
 function cmdCounts(){const c=vals("commandes");return{enc:c.filter(x=>!x.paye),fed:c.filter(x=>!x.federation),att:c.filter(x=>x.federation&&!x.recu),rem:c.filter(x=>x.recu&&!x.donne)}}
 let cflt="cours";
-V.commandes=()=>{const k=cmdCounts(),all=vals("commandes").sort((a,b)=>(a.cree||"")<(b.cree||"")?1:-1),l=cflt==="cours"?all.filter(c=>!c.donne):all,
+V.commandes=()=>{const k=cmdCounts(),all=vals("commandes").sort((a,b)=>(!!b.pour-!!a.pour)||((a.cree||"")<(b.cree||"")?1:-1)),l=cflt==="cours"?all.filter(c=>!c.donne):all,
  fedSum=k.fed.filter(x=>x.paye).reduce((a,x)=>a+cmdTot(x),0);
  return `<div class="bar"><h2>Vêtements</h2><button class="p" data-a="newCmd">+ Commande</button><a href="${SHOP}" target="_blank" rel="noopener" class="small">Boutique EWTO</a></div>
  <div class="kpis"><div class="card kpi ${k.enc.length?"al":""}"><b>${k.enc.length}</b><span>pas encore payée${k.enc.length>1?"s":""} par l'élève</span></div><div class="card kpi ${k.fed.length?"al":""}"><b>${k.fed.length}</b><span>à payer à la fédération${fedSum?` (${eur(fedSum)} déjà encaissés)`:""}</span></div><div class="card kpi"><b>${k.att.length}</b><span>en attente de la fédération</span></div><div class="card kpi ${k.rem.length?"al":""}"><b>${k.rem.length}</b><span>à donner à l'élève</span></div></div>
@@ -276,13 +277,13 @@ V.commandes=()=>{const k=cmdCounts(),all=vals("commandes").sort((a,b)=>(a.cree||
  ${l.length?`<div class="grid">${l.map(cmdCard).join("")}</div>`:`<p class="empty">${all.length?"Toutes les commandes ont été données aux élèves.":"Aucune commande. Les élèves commandent depuis leur espace (onglet Vêtements), ou ajoutez-en une avec « + Commande »."}</p>`}
  <p class="small mute">Touchez une étape pour la cocher (avec la date du jour) ou la décocher. Quand vous cochez « Reçu de la fédération », l'élève reçoit un message : sa commande est arrivée.</p>`};
 function cmdCard(c){const e=S.eleves[c.eleveId],t=cmdTot(c);
- return `<div class="card cmd"><div class="bar" style="margin:0"><span><b>${c.pour?esc(c.pour)+" (prof)":e?esc(nom(e)):"Élève supprimé"}</b> <span class="small mute">· ${esc(fds(c.date))}${c.de==="eleve"?" · par l'élève":""}</span></span><button class="s" data-a="editCmd" data-id="${esc(c.id)}">Modifier</button></div>
+ return `<div class="card cmd${c.pour?" cmdprof":""}"><div class="bar" style="margin:0"><span><b>${c.pour?"★ "+esc(pourN(c.pour))+" (prof)":e?esc(nom(e)):"Élève supprimé"}</b> <span class="small mute">· ${esc(fds(c.date))}${c.de==="eleve"?" · par l'élève":""}</span></span><button class="s" data-a="editCmd" data-id="${esc(c.id)}">Modifier</button></div>
  <p style="margin:8px 0 0"><b>${okUrl(c.lien)?`<a href="${esc(c.lien)}" target="_blank" rel="noopener">${esc(c.article)}</a>`:esc(c.article)}</b>${c.taille?` · taille <b>${esc(c.taille)}</b>`:""}${Number(c.quantite)>1?` · ×${Number(c.quantite)}`:""}${t?` · ${eur(t)}`:""}</p>
  ${c.remarque?`<p class="small mute" style="margin:4px 0 0;white-space:pre-wrap">${esc(c.remarque)}</p>`:""}
  <div class="csteps">${CSTEPS.map(([k,lb],i)=>`<button type="button" class="cstep ${c[k]?"on":""}" data-a="cStep" data-id="${esc(c.id)}" data-k="${k}"><span>${c[k]?"✓":i+1}</span>${lb}${c[k]?`<small>${esc(fds(c[k]))}</small>`:""}</button>`).join("")}</div></div>`}
 function cmdM(id){const c=id?S.commandes[id]:{quantite:1};if(!c)return;const arts=[...new Set(vals("commandes").map(x=>x.article).filter(Boolean))].sort();
  openM(`<form method="dialog">${head(id?"Commande":"Nouvelle commande")}<div class="mb"><div class="f2">
- <label>Pour<select id="c_el">${id?"":'<option value="">Choisir…</option>'}${PROFS.map(n=>`<option value="prof:${esc(n)}" ${c.pour===n?"selected":""}>${esc(n)} (prof)</option>`).join("")}${actifs().concat(id&&S.eleves[c.eleveId]&&S.eleves[c.eleveId].actif===false?[S.eleves[c.eleveId]]:[]).map(e=>`<option value="${esc(e.id)}" ${c.eleveId===e.id?"selected":""}>${esc(nom(e))}</option>`).join("")}</select></label>
+ <label>Pour<select id="c_el">${id?"":'<option value="">Choisir…</option>'}${PROFS.map(n=>`<option value="prof:${esc(n)}" ${pourN(c.pour)===n?"selected":""} style="font-weight:700;color:#7f2f33">★ ${esc(n)} (prof)</option>`).join("")}${actifs().concat(id&&S.eleves[c.eleveId]&&S.eleves[c.eleveId].actif===false?[S.eleves[c.eleveId]]:[]).map(e=>`<option value="${esc(e.id)}" ${c.eleveId===e.id?"selected":""}>${esc(nom(e))}</option>`).join("")}</select></label>
  <label>Article<input id="c_art" list="carts" value="${esc(c.article)}" placeholder="Ex. Pantalon EWTO noir"><datalist id="carts">${arts.map(a=>`<option>${esc(a)}</option>`).join("")}</datalist></label>
  ${(()=>{const t=c.taille||"",sel=!id?"":!t?"-":TAILLES.includes(t)?t:"autre";return `<label>Taille<select id="c_tsel"><option value="" ${sel===""?"selected":""}>Choisir…</option>${TAILLES.map(x=>`<option ${sel===x?"selected":""}>${x}</option>`).join("")}<option value="autre" ${sel==="autre"?"selected":""}>Autre taille…</option><option value="-" ${sel==="-"?"selected":""}>Pas de taille</option></select></label><label id="c_tail" ${sel==="autre"?"":"hidden"}>Autre taille<input id="c_tai" value="${sel==="autre"?esc(t):""}" placeholder="Ex. 170, 42"></label>`})()}<label>Quantité<input id="c_q" type="number" min="1" value="${Number(c.quantite)||1}"></label>
  <label>Prix à l'unité (€)<input id="c_px" type="number" min="0" step="0.01" value="${esc(c.prix)}"></label><label>Lien de l'article (boutique)<input id="c_lien" type="url" value="${esc(c.lien)}" placeholder="${SHOP}…"></label></div>
