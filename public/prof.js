@@ -260,6 +260,7 @@ V.materiel=()=>{
 
 /* ---------- Vêtements : commandes des élèves (boutique de la fédération) ---------- */
 const SHOP="https://ewto-shop.de/";
+const PROFS=["Sébastian"]; // commandes pour un professeur (pas de fiche élève)
 const TAILLES=["S","M","L","XL","2XL","W-L","W-XL","W-2XL","Ü1","Ü2"]; // tailles de la boutique EWTO (W = femme, Ü = grandes tailles)
 const CSTEPS=[["paye","Payé par l'élève"],["federation","Payé à la fédération"],["recu","Reçu de la fédération"],["donne","Donné à l'élève"]];
 const cmdTot=c=>Math.round((Number(c.prix)||0)*(Number(c.quantite)||1)*100)/100;
@@ -275,13 +276,13 @@ V.commandes=()=>{const k=cmdCounts(),all=vals("commandes").sort((a,b)=>(a.cree||
  ${l.length?`<div class="grid">${l.map(cmdCard).join("")}</div>`:`<p class="empty">${all.length?"Toutes les commandes ont été données aux élèves.":"Aucune commande. Les élèves commandent depuis leur espace (onglet Vêtements), ou ajoutez-en une avec « + Commande »."}</p>`}
  <p class="small mute">Touchez une étape pour la cocher (avec la date du jour) ou la décocher. Quand vous cochez « Reçu de la fédération », l'élève reçoit un message : sa commande est arrivée.</p>`};
 function cmdCard(c){const e=S.eleves[c.eleveId],t=cmdTot(c);
- return `<div class="card cmd"><div class="bar" style="margin:0"><span><b>${e?esc(nom(e)):"Élève supprimé"}</b> <span class="small mute">· ${esc(fds(c.date))}${c.de==="eleve"?" · par l'élève":""}</span></span><button class="s" data-a="editCmd" data-id="${esc(c.id)}">Modifier</button></div>
+ return `<div class="card cmd"><div class="bar" style="margin:0"><span><b>${c.pour?esc(c.pour)+" (prof)":e?esc(nom(e)):"Élève supprimé"}</b> <span class="small mute">· ${esc(fds(c.date))}${c.de==="eleve"?" · par l'élève":""}</span></span><button class="s" data-a="editCmd" data-id="${esc(c.id)}">Modifier</button></div>
  <p style="margin:8px 0 0"><b>${okUrl(c.lien)?`<a href="${esc(c.lien)}" target="_blank" rel="noopener">${esc(c.article)}</a>`:esc(c.article)}</b>${c.taille?` · taille <b>${esc(c.taille)}</b>`:""}${Number(c.quantite)>1?` · ×${Number(c.quantite)}`:""}${t?` · ${eur(t)}`:""}</p>
  ${c.remarque?`<p class="small mute" style="margin:4px 0 0;white-space:pre-wrap">${esc(c.remarque)}</p>`:""}
  <div class="csteps">${CSTEPS.map(([k,lb],i)=>`<button type="button" class="cstep ${c[k]?"on":""}" data-a="cStep" data-id="${esc(c.id)}" data-k="${k}"><span>${c[k]?"✓":i+1}</span>${lb}${c[k]?`<small>${esc(fds(c[k]))}</small>`:""}</button>`).join("")}</div></div>`}
 function cmdM(id){const c=id?S.commandes[id]:{quantite:1};if(!c)return;const arts=[...new Set(vals("commandes").map(x=>x.article).filter(Boolean))].sort();
  openM(`<form method="dialog">${head(id?"Commande":"Nouvelle commande")}<div class="mb"><div class="f2">
- <label>Élève<select id="c_el">${id?"":'<option value="">Choisir…</option>'}${actifs().concat(id&&S.eleves[c.eleveId]&&S.eleves[c.eleveId].actif===false?[S.eleves[c.eleveId]]:[]).map(e=>`<option value="${esc(e.id)}" ${c.eleveId===e.id?"selected":""}>${esc(nom(e))}</option>`).join("")}</select></label>
+ <label>Pour<select id="c_el">${id?"":'<option value="">Choisir…</option>'}${PROFS.map(n=>`<option value="prof:${esc(n)}" ${c.pour===n?"selected":""}>${esc(n)} (prof)</option>`).join("")}${actifs().concat(id&&S.eleves[c.eleveId]&&S.eleves[c.eleveId].actif===false?[S.eleves[c.eleveId]]:[]).map(e=>`<option value="${esc(e.id)}" ${c.eleveId===e.id?"selected":""}>${esc(nom(e))}</option>`).join("")}</select></label>
  <label>Article<input id="c_art" list="carts" value="${esc(c.article)}" placeholder="Ex. Pantalon EWTO noir"><datalist id="carts">${arts.map(a=>`<option>${esc(a)}</option>`).join("")}</datalist></label>
  ${(()=>{const t=c.taille||"",sel=!id?"":!t?"-":TAILLES.includes(t)?t:"autre";return `<label>Taille<select id="c_tsel"><option value="" ${sel===""?"selected":""}>Choisir…</option>${TAILLES.map(x=>`<option ${sel===x?"selected":""}>${x}</option>`).join("")}<option value="autre" ${sel==="autre"?"selected":""}>Autre taille…</option><option value="-" ${sel==="-"?"selected":""}>Pas de taille</option></select></label><label id="c_tail" ${sel==="autre"?"":"hidden"}>Autre taille<input id="c_tai" value="${sel==="autre"?esc(t):""}" placeholder="Ex. 170, 42"></label>`})()}<label>Quantité<input id="c_q" type="number" min="1" value="${Number(c.quantite)||1}"></label>
  <label>Prix à l'unité (€)<input id="c_px" type="number" min="0" step="0.01" value="${esc(c.prix)}"></label><label>Lien de l'article (boutique)<input id="c_lien" type="url" value="${esc(c.lien)}" placeholder="${SHOP}…"></label></div>
@@ -490,8 +491,8 @@ function exp(name,rows){const blob=new Blob(["\ufeff"+csv(rows)],{type:"text/csv
 const A={
  close:()=>closeM(),
  newCmd:()=>cmdM(null),editCmd:d=>cmdM(d.id),cFlt:d=>{cflt=d.f;render()},
- async saveCmd(d){const el=fv("c_el"),art=fv("c_art"),li=fv("c_lien"),ts=fv("c_tsel"),tai=ts==="autre"?fv("c_tai"):ts==="-"?"":ts;if(!el){toast("Choisissez l'élève");return}if(!ts||(ts==="autre"&&!tai)){toast("Choisissez la taille (ou « Pas de taille »)");return}if(!art){toast("Indiquez l'article");return}if(li&&!okUrl(li)){toast("Le lien doit commencer par https://");return}
-  const o={...(d.id?S.commandes[d.id]:{date:today(),cree:new Date().toISOString(),de:"prof"}),eleveId:el,article:art,taille:tai,quantite:Math.max(1,Number(fv("c_q"))||1),prix:fv("c_px")===""?"":Number(fv("c_px")),lien:li,remarque:fv("c_rem")};if(d.id)o.id=d.id;
+ async saveCmd(d){const el=fv("c_el"),art=fv("c_art"),li=fv("c_lien"),ts=fv("c_tsel"),tai=ts==="autre"?fv("c_tai"):ts==="-"?"":ts;if(!el){toast("Choisissez pour qui");return}if(!ts||(ts==="autre"&&!tai)){toast("Choisissez la taille (ou « Pas de taille »)");return}if(!art){toast("Indiquez l'article");return}if(li&&!okUrl(li)){toast("Le lien doit commencer par https://");return}
+  const o={...(d.id?S.commandes[d.id]:{date:today(),cree:new Date().toISOString(),de:"prof"}),eleveId:el.startsWith("prof:")?"":el,pour:el.startsWith("prof:")?el.slice(5):"",article:art,taille:tai,quantite:Math.max(1,Number(fv("c_q"))||1),prix:fv("c_px")===""?"":Number(fv("c_px")),lien:li,remarque:fv("c_rem")};if(d.id)o.id=d.id;
   await save("commandes",o);closeM();toast("Commande enregistrée")},
  async delCmd(d){if(await confirmM("Supprimer cette commande ?")){await del("commandes",d.id);closeM()}},
  cStep(d){const c=S.commandes[d.id];if(!c)return;const k=d.k,on=!c[k],o={[k]:on?today():""};
