@@ -82,7 +82,7 @@ service cloud.firestore {
     }
 
     // Vêtements commandés à la boutique de la fédération.
-    // L'élève crée sa commande (sans les étapes) et peut l'annuler tant qu'elle n'est ni payée ni commandée.
+    // L'élève crée sa commande (sans les étapes) et peut l'annuler tant qu'elle n'est pas payée à la fédération.
     // Le professeur coche les étapes : payé par l'élève, payé à la fédération, reçu, donné.
     match /commandes/{id} {
       allow read: if isProf() || (myEleve() != null && resource.data.eleveId == myEleve());
@@ -92,7 +92,7 @@ service cloud.firestore {
         && request.resource.data.article is string && request.resource.data.article.size() > 0 && request.resource.data.article.size() < 300);
       allow update: if isProf();
       allow delete: if isProf() || (myEleve() != null && resource.data.eleveId == myEleve()
-        && resource.data.get("paye", "") == "" && resource.data.get("federation", "") == "");
+        && resource.data.get("federation", "") == "");
     }
 
     match /messages/{id} {

@@ -84,10 +84,10 @@ export function startEleve(api, eleveId, uid) {
       <p style="margin:4px 0 0"><b>${okUrl(c.lien) ? `<a href="${esc(c.lien)}" target="_blank" rel="noopener">${esc(c.article)}</a>` : esc(c.article)}</b>${c.taille ? ` · taille <b>${esc(c.taille)}</b>` : ""}${Number(c.quantite) > 1 ? ` · ×${Number(c.quantite)}` : ""}${t ? ` · ${eur(t)}` : ""}</p>
       <div class="csteps">${CSTEPS.map(([k, lb], i) => `<div class="cstep ${c[k] ? "on" : ""}"><span>${c[k] ? "✓" : i + 1}</span>${lb}${c[k] ? `<small>${esc(fds(c[k]))}</small>` : ""}</div>`).join("")}</div>
       <p class="small ${n === 2 ? "" : "mute"}" style="margin:8px 0 0">${n === -1 ? "✅ Tu as reçu ta commande." : n === 0 ? `À payer à Seb${t ? ` : <b>${eur(t)}</b>` : ""}. Il la commande ensuite à la fédération.` : n === 1 ? "Payée, merci ! Seb la commande à la fédération." : n === 2 ? "Commandée, elle arrive bientôt au club." : "🎉 Elle est arrivée au club : Seb te la donne au prochain cours."}</p>
-      ${!c.paye && !c.federation ? `<div class="bar" style="margin:8px 0 0"><button type="button" class="s" data-annul="${esc(c.id)}">Annuler la commande</button></div>` : ""}</div>`; };
+      ${!c.federation ? `<div class="bar" style="margin:8px 0 0"><button type="button" class="s" data-annul="${esc(c.id)}">Annuler la commande</button></div>` : ""}</div>`; };
     return `<div class="bar"><h2>Vêtements</h2></div>
     <div class="card mb" style="margin-bottom:18px"><h3 style="margin-top:0">Commander un vêtement</h3>
-    <ol class="small" style="margin:0 0 10px;padding-left:20px"><li>Ouvre la boutique de la fédération et choisis ton article.</li><li>Copie l'adresse de la page de l'article (ou note simplement son nom).</li><li>Reviens ici et remplis la commande : Seb s'occupe du reste.</li></ol>
+    <ol class="small" style="margin:0 0 10px;padding-left:20px"><li>Ouvre la boutique de la fédération et choisis ton article.</li><li>Copie l'adresse de la page de l'article (ou note simplement son nom).</li><li>Reviens ici et remplis la commande : Seb s'occupe du reste.</li><li>Tu peux l'annuler tant que Seb ne l'a pas commandée à la fédération.</li></ol>
     <a class="btn p" href="${SHOP}" target="_blank" rel="noopener" style="margin-bottom:12px">🛒 Ouvrir la boutique EWTO</a>
     <form id="cmdf" style="display:grid;gap:10px">
     <label>Article<input id="c_art" required placeholder="Ex. Pantalon EWTO noir"></label>
@@ -180,9 +180,13 @@ export function startEleve(api, eleveId, uid) {
   document.addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-annul]");
     if (!b) return;
-    if (!confirm("Annuler cette commande ?")) return;
-    api.del("commandes", b.dataset.annul);
-    toast("Commande annulée");
+    const c = cmds[b.dataset.annul];
+    if (!c || c.federation) return;
+    if (!confirm(c.paye ? "Annuler cette commande ? Seb te rendra l'argent." : "Annuler cette commande ?")) return;
+    api.del("commandes", c.id);
+    // Prévient Seb (Accueil + notification), surtout s'il doit rembourser.
+    api.add("messages", { eleveId, de: "eleve", type: "Commande annulée", texte: `${c.article}${c.taille ? " · taille " + c.taille : ""}${c.paye ? "\nDéjà payée : à rembourser" + ((Number(c.prix) || 0) ? " (" + eur((Number(c.prix) || 0) * (Number(c.quantite) || 1)) + ")" : "") : ""}`, date: today(), lu: false, cree: new Date().toISOString(), uid });
+    toast("Commande annulée, Seb est prévenu");
   });
   document.addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-st]");
