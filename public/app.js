@@ -252,7 +252,7 @@ onAuthStateChanged(auth, (user) => {
       startEleve(roApi, apercu, user.uid);
     } else if (u.role === "prof") {
       $("sub").textContent = "Espace professeur";
-      $("nav").innerHTML = [["accueil", "Accueil"], ["eleves", "Élèves"], ["cours", "Cours &amp; appel"], ["techniques", "Techniques"], ["materiel", "Matériel"], ["stages", "Stages"], ["rappels", "Cotisations"], ["stats", "Statistiques"], ["reglages", "Réglages"]].map(([h, l]) => `<a href="#${h}">${l}</a>`).join("");
+      $("nav").innerHTML = [["accueil", "Accueil"], ["eleves", "Élèves"], ["cours", "Cours &amp; appel"], ["techniques", "Techniques"], ["materiel", "Matériel"], ["stages", "Stages"], ["commandes", "Vêtements"], ["rappels", "Cotisations"], ["stats", "Statistiques"], ["reglages", "Réglages"]].map(([h, l]) => `<a href="#${h}">${l}</a>`).join("");
       ouvrir();
       startProf(api);
     } else {

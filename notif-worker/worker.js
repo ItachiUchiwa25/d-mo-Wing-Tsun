@@ -78,7 +78,7 @@ async function push(env, list, title, body, url, stats, id = "") {
   }
 }
 
-const titreEleve = (type, p) => type === "Réponse" ? `Réponse de ${p}` : type === "Coordonnées modifiées" ? `${p} a modifié ses coordonnées` : `Demande de ${p}`;
+const titreEleve = (type, p) => type === "Réponse" ? `Réponse de ${p}` : type === "Coordonnées modifiées" ? `${p} a modifié ses coordonnées` : type === "Commande" ? `Commande de vêtement : ${p}` : `Demande de ${p}`;
 
 async function traiter(env) {
   const stats = { msg: 0, sent: 0, failed: 0 };
