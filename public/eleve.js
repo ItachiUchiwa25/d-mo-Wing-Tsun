@@ -74,6 +74,8 @@ export function startEleve(api, eleveId, uid) {
   };
   // Vêtements : l'élève choisit sur la boutique de la fédération, colle le lien et suit sa commande.
   const SHOP = "https://ewto-shop.de/";
+  // Tailles proposées par la boutique EWTO (W = coupe femme, Ü = grandes tailles).
+  const TAILLES = ["", "S", "M", "L", "XL", "2XL", "W-L", "W-XL", "W-2XL", "Ü1", "Ü2"];
   const CSTEPS = [["paye", "Payée à Seb"], ["federation", "Commandée à la fédération"], ["recu", "Arrivée au club"], ["donne", "Remise"]];
   const okUrl = (u) => /^https:\/\//.test(u || "");
   const eur = (n) => (Math.round(n * 100) / 100).toLocaleString("fr-BE", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + " €";
@@ -92,7 +94,7 @@ export function startEleve(api, eleveId, uid) {
     <form id="cmdf" style="display:grid;gap:10px">
     <label>Article<input id="c_art" required placeholder="Ex. Pantalon EWTO noir"></label>
     <label>Lien de l'article (facultatif)<input id="c_lien" type="url" inputmode="url" placeholder="Colle ici l'adresse de la page"></label>
-    <div class="f2"><label>Taille<input id="c_tai" placeholder="Ex. M, 170, 42"></label><label>Quantité<input id="c_q" type="number" min="1" value="1"></label><label>Prix affiché (€)<input id="c_px" type="number" min="0" step="0.01" placeholder="Facultatif"></label></div>
+    <div class="f2"><label>Taille<select id="c_tsel">${TAILLES.map((t) => `<option value="${t}">${t || "Choisir…"}</option>`).join("")}<option value="autre">Autre taille…</option><option value="-">Pas de taille</option></select></label><label id="c_tail" hidden>Autre taille<input id="c_tai" placeholder="Ex. 170, 42"></label><label>Quantité<input id="c_q" type="number" min="1" value="1"></label><label>Prix affiché (€)<input id="c_px" type="number" min="0" step="0.01" placeholder="Facultatif"></label></div>
     <label>Remarque pour Seb (facultatif)<textarea id="c_rem" placeholder="Ex. couleur, flocage…"></textarea></label>
     <button class="p">Envoyer ma commande à Seb</button><p class="small mute" style="margin:0">Tu paies Seb, il commande à la fédération et te prévient quand elle arrive.</p></form></div>
     <h3>Mes commandes en cours</h3>${cours.length ? cours.map(card).join("") : '<p class="empty">Aucune commande en cours.</p>'}
@@ -166,16 +168,21 @@ export function startEleve(api, eleveId, uid) {
   document.addEventListener("submit", (ev) => {
     if (ev.target.id !== "cmdf") return;
     ev.preventDefault();
-    const v = (i) => $(i).value.trim(), art = v("c_art"), lien = v("c_lien"), px = v("c_px");
+    const v = (i) => $(i).value.trim(), art = v("c_art"), lien = v("c_lien"), px = v("c_px"), ts = v("c_tsel"), taille = ts === "autre" ? v("c_tai") : ts === "-" ? "" : ts;
     if (!art) { toast("Indique l'article"); return; }
+    if (!ts || (ts === "autre" && !taille)) { toast("Choisis la taille (ou « Pas de taille »)"); return; }
     if (lien && !okUrl(lien)) { toast("Le lien doit commencer par https://"); return; }
-    const o = { eleveId, de: "eleve", article: art, lien, taille: v("c_tai"), quantite: Math.max(1, Number(v("c_q")) || 1), prix: px === "" ? "" : Number(px), remarque: v("c_rem"), date: today(), cree: new Date().toISOString(), uid };
+    const o = { eleveId, de: "eleve", article: art, lien, taille, quantite: Math.max(1, Number(v("c_q")) || 1), prix: px === "" ? "" : Number(px), remarque: v("c_rem"), date: today(), cree: new Date().toISOString(), uid };
     api.add("commandes", o);
     // Prévient Seb (Accueil + notification)
     api.add("messages", { eleveId, de: "eleve", type: "Commande", texte: `${art}${o.taille ? " · taille " + o.taille : ""}${o.quantite > 1 ? " · ×" + o.quantite : ""}${o.prix !== "" ? " · " + eur(o.prix * o.quantite) : ""}${o.remarque ? "\n" + o.remarque : ""}`, date: today(), lu: false, cree: o.cree, uid });
     ev.target.reset();
+    $("c_tail").hidden = true;
     toast("Commande envoyée à Seb");
     render();
+  });
+  document.addEventListener("change", (ev) => {
+    if (ev.target.id === "c_tsel") { $("c_tail").hidden = ev.target.value !== "autre"; if (ev.target.value === "autre") $("c_tai").focus(); }
   });
   document.addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-annul]");
