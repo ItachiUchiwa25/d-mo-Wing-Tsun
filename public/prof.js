@@ -260,6 +260,7 @@ V.materiel=()=>{
 
 /* ---------- Vêtements : commandes des élèves (boutique de la fédération) ---------- */
 const SHOP="https://ewto-shop.de/";
+const TAILLES=["S","M","L","XL","2XL","W-L","W-XL","W-2XL","Ü1","Ü2"]; // tailles de la boutique EWTO (W = femme, Ü = grandes tailles)
 const CSTEPS=[["paye","Payé par l'élève"],["federation","Payé à la fédération"],["recu","Reçu de la fédération"],["donne","Donné à l'élève"]];
 const cmdTot=c=>Math.round((Number(c.prix)||0)*(Number(c.quantite)||1)*100)/100;
 const eur=n=>(Math.round(n*100)/100).toLocaleString("fr-BE",{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})+" €";
@@ -282,7 +283,7 @@ function cmdM(id){const c=id?S.commandes[id]:{quantite:1};if(!c)return;const art
  openM(`<form method="dialog">${head(id?"Commande":"Nouvelle commande")}<div class="mb"><div class="f2">
  <label>Élève<select id="c_el">${id?"":'<option value="">Choisir…</option>'}${actifs().concat(id&&S.eleves[c.eleveId]&&S.eleves[c.eleveId].actif===false?[S.eleves[c.eleveId]]:[]).map(e=>`<option value="${esc(e.id)}" ${c.eleveId===e.id?"selected":""}>${esc(nom(e))}</option>`).join("")}</select></label>
  <label>Article<input id="c_art" list="carts" value="${esc(c.article)}" placeholder="Ex. Pantalon EWTO noir"><datalist id="carts">${arts.map(a=>`<option>${esc(a)}</option>`).join("")}</datalist></label>
- <label>Taille<input id="c_tai" value="${esc(c.taille)}" placeholder="Ex. M, 170, 42"></label><label>Quantité<input id="c_q" type="number" min="1" value="${Number(c.quantite)||1}"></label>
+ <label>Taille<input id="c_tai" list="ctailles" value="${esc(c.taille)}" placeholder="Choisir ou écrire"><datalist id="ctailles">${TAILLES.map(t=>`<option>${t}</option>`).join("")}</datalist></label><label>Quantité<input id="c_q" type="number" min="1" value="${Number(c.quantite)||1}"></label>
  <label>Prix à l'unité (€)<input id="c_px" type="number" min="0" step="0.01" value="${esc(c.prix)}"></label><label>Lien de l'article (boutique)<input id="c_lien" type="url" value="${esc(c.lien)}" placeholder="${SHOP}…"></label></div>
  <label>Remarque<textarea id="c_rem">${esc(c.remarque)}</textarea></label><p class="small"><a href="${SHOP}" target="_blank" rel="noopener">Ouvrir la boutique EWTO</a></p></div>
  <div class="mf">${id?`<button type="button" data-a="delCmd" data-id="${esc(id)}">Supprimer</button>`:""}<span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="p" data-a="saveCmd" data-id="${esc(id||"")}">Enregistrer</button></div></form>`,{t:"cmd",id})}
