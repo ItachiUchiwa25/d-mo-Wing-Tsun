@@ -68,7 +68,7 @@ async function rappels() {
   return n;
 }
 
-const titreEleve = (type, p) => type === "Réponse" ? `Réponse de ${p}` : type === "Coordonnées modifiées" ? `${p} a modifié ses coordonnées` : type === "Commande" ? `Commande de vêtement : ${p}` : `Demande de ${p}`;
+const titreEleve = (type, p) => type === "Réponse" ? `Réponse de ${p}` : type === "Coordonnées modifiées" ? `${p} a modifié ses coordonnées` : type === "Commande" ? `Commande de vêtement : ${p}` : type === "Commande annulée" ? `${p} a annulé une commande` : `Demande de ${p}`;
 
 async function messages() {
   // Messages des dernières 24 h pas encore notifiés.
