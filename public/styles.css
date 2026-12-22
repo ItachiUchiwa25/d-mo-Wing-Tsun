@@ -108,7 +108,7 @@ dialog::backdrop{background:#0009}
 .kw{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}.kw h3{font-size:24px}
 .ks{display:grid;gap:8px;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
 .kj{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-height:100px;padding:10px 12px;border-radius:10px;font-size:15px;line-height:1.25;color:var(--mute)}
-.kj{position:relative}.ksal{position:absolute;top:8px;right:8px;font-size:13px;font-weight:600;line-height:1.4;padding:0 6px;border:1px solid currentColor;border-radius:6px}.ksal.chg{background:var(--gold);border-color:var(--gold);color:light-dark(#fff,#1b1516)}
+.kj .ksal{justify-self:start;align-self:flex-start;width:max-content;font-size:13px;font-weight:600;line-height:1.4;white-space:nowrap}.kj .ksal.chg{padding:0 6px;border-radius:6px;background:var(--gold);color:light-dark(#fff,#1b1516)}
 .ksc{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .kj b{font-size:26px;line-height:1.1}
 .kj.fait{background:light-dark(#e2f3e8,#163020);color:light-dark(#14582c,#8fe0ae)}

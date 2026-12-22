@@ -1,6 +1,6 @@
 // Page « Cours & appel » du professeur : une semaine à la fois, du lundi au samedi (le dimanche s'ajoute s'il s'y passe quelque chose).
 // Les stages viennent de l'onglet Stages. Les dates bloquées et les cours en plus sont dans config/club (voir presence.js).
-import { jourPrevu, estBloque, enPlus, relances, PAUSE_MIN, SALLES, ETAGES, salle, salleHabituelle } from "./jours.mjs";
+import { jourPrevu, estBloque, enPlus, relances, PAUSE_MIN, SALLES, ETAGES, ETAGES_COURTS, salle, salleHabituelle } from "./jours.mjs";
 
 const JOURS = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -43,7 +43,7 @@ export function calendrier(p) {
 
   // Salle d'un jour de cours, en petit ; mise en évidence si elle change exceptionnellement
   const change = (d) => !!salleHabituelle(cfg(), d) && salle(cfg(), d) !== salleHabituelle(cfg(), d);
-  const salleTag = (j) => { const s = (j.prevu || j.fait) && salle(cfg(), j.d); return s ? `<span class="ksal ${change(j.d) ? "chg" : ""}">${esc(s)}</span>` : ""; };
+  const salleTag = (j) => { const s = (j.prevu || j.fait) && salle(cfg(), j.d); return s ? `<span class="ksal ${change(j.d) ? "chg" : ""}">Salle ${esc(s)} ${ETAGES_COURTS[s] || ""}</span>` : ""; };
   // Boutons F4 / F5 : changent la salle de cette date seulement, enregistré tout de suite
   const salleChoix = (d) => `<div class="ksc" data-d="${d}"><span class="small mute">Salle</span>${SALLES.map((s) => `<button type="button" class="chip ${salle(cfg(), d) === s ? "on" : ""}" data-a="calSalle" data-d="${d}" data-s="${s}" aria-pressed="${salle(cfg(), d) === s}">${s} <span class="small">${ETAGES[s]}</span></button>`).join("")}<span class="small warn">${change(d) ? `au lieu de ${esc(salleHabituelle(cfg(), d))}` : ""}</span></div>`;
 
@@ -51,7 +51,7 @@ export function calendrier(p) {
     const np = j.fait ? qui(j.c, "P").length : 0;
     const [k, t] = j.stages.length ? ["stg", "Stage"] : j.fait ? ["fait", `${np} présent${np > 1 ? "s" : ""}`] : j.bloque ? ["blq", "Bloqué"] : j.aFaire ? ["todo", "Appel à faire"]
       : j.prevu && j.d < today() ? ["", ""] : j.prevu ? (j.pret ? ["pret", "Préparé"] : ["todo", "À préparer"]) : ["", j.d >= today() ? "+ Ajouter" : ""];
-    return `<button type="button" class="kj ${k} ${j.d === today() ? "auj" : ""}" data-a="calJour" data-d="${j.d}">${salleTag(j)}<span>${JOURS[dow(j.d)]}</span><b>${pd(j.d).getDate()}</b><span>${t}</span></button>`;
+    return `<button type="button" class="kj ${k} ${j.d === today() ? "auj" : ""}" data-a="calJour" data-d="${j.d}"><span>${JOURS[dow(j.d)]}</span><b>${pd(j.d).getDate()}</b><span>${t}</span>${salleTag(j)}</button>`;
   };
 
   const cartePrep = (j) => {
