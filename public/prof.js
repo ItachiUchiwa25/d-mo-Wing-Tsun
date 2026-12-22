@@ -8,11 +8,13 @@ export function startProf(api){
 /* Catégories de techniques : liste modifiable dans Techniques (config/club.categories = [{id,nom}]).
    L'id est noté dans les techniques, les cours et les fiches ; renommer ne change que le nom affiché. */
 const CATS_BASE=["Formes","Chi Sao","Mouvements de bras","Déplacements","Défenses","Sparring","Jambes et armes"];
+/* Une technique retirée (retiree:true) n'est plus proposée, mais reste enregistrée : les cours passés et les acquis des élèves gardent son nom. */
+const techs=()=>vals("techniques").filter(t=>!t.retiree);
 const catL=()=>{const src=S.config.club?.categories,l=(Array.isArray(src)&&src.length?src:CATS_BASE.map(id=>({id,nom:id}))).map(({id,nom})=>({id,nom}));
- vals("techniques").forEach(t=>{if(t.categorie&&!l.some(c=>c.id===t.categorie))l.push({id:t.categorie,nom:t.categorie})});return l};
+ techs().forEach(t=>{if(t.categorie&&!l.some(c=>c.id===t.categorie))l.push({id:t.categorie,nom:t.categorie})});return l};
 const cats=()=>catL().map(c=>c.id);
 const cnom=id=>catL().find(c=>c.id===id)?.nom||id||"";
-const catsUtiles=()=>cats().filter(c=>vals("techniques").some(t=>t.categorie===c)); // une catégorie encore vide ne compte pas comme « pas assez travaillée »
+const catsUtiles=()=>cats().filter(c=>techs().some(t=>t.categorie===c)); // une catégorie encore vide ne compte pas comme « pas assez travaillée »
 const COLS=["eleves","notes","techniques","materiel","cours","stages","config","messages","demandes","inscriptions","passeports","commandes"];let NOTES={};
 const DEF_CFG={nom:"Wing Tsun Loverval",adresse:"",horaire:"Lundi et jeudi, 20h00 – 22h00",jours:[1,4],duree:120,prixStage:45,prixPassage:15,heuresStage:5};
 const S={};COLS.forEach(c=>S[c]={});
@@ -155,7 +157,7 @@ addEventListener("hashchange",render);
 let hp=30; // période de l'accueil : 30 ou 91 jours
 function techSeen(days){const from=addDays(today(),-days),cs=coursFaits().filter(c=>c.date>=from&&c.date<=today()),k={};
  cs.forEach(c=>{const ids=new Set([...(c.techniques||[]),...Object.values(c.programmes||{}).flatMap(x=>x.t||[])]);ids.forEach(id=>{if(S.techniques[id])k[id]=(k[id]||0)+1})});
- const all=vals("techniques").map(t=>[t,k[t.id]||0]);return{n:cs.length,used:cs.some(c=>(c.techniques||[]).length||c.programmes),
+ const all=techs().map(t=>[t,k[t.id]||0]);return{n:cs.length,used:cs.some(c=>(c.techniques||[]).length||c.programmes),
   plus:all.filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,5),moins:all.sort((a,b)=>a[1]-b[1]||lv(a[0])-lv(b[0])).slice(0,5)}}
 V.accueil=()=>{
  const el=actifs(),nc=nextCourse(),oui=el.filter(e=>reponse(e,nc)===true),non=el.filter(e=>reponse(e,nc)===false),att=el.filter(e=>reponse(e,nc)===null&&attendu(e,nc)>0),annu=(cfg().annules||[]).filter(d=>d>=today()&&jourPrevu(cfg(),d)).sort().slice(0,3);
@@ -232,13 +234,13 @@ let tsub="prep",tc="";
 const P={date:"",grp:[],mode:"",sel:[],nb:6,per:null,open:null};
 function techShare(n=8){const cs=coursFaits().filter(c=>(c.techniques||[]).length).slice(-n),k={};
  cs.forEach(c=>c.techniques.forEach(id=>{const t=S.techniques[id];if(t)k[t.categorie]=(k[t.categorie]||0)+1}));return{k,tot:Object.values(k).reduce((a,b)=>a+b,0),cs}}
-function tdraw(ok,n){const pool={};vals("techniques").filter(ok).forEach(t=>(pool[t.categorie]=pool[t.categorie]||[]).push(t));
+function tdraw(ok,n){const pool={};techs().filter(ok).forEach(t=>(pool[t.categorie]=pool[t.categorie]||[]).push(t));
  Object.values(pool).forEach(a=>a.sort(()=>Math.random()-.5));const sh=techShare().k,cs=Object.keys(pool).sort((a,b)=>((sh[a]||0)-(sh[b]||0))||(Math.random()-.5)),out=[];
  while(out.length<n&&cs.some(c=>pool[c].length))for(const c of cs){if(out.length>=n)break;const x=pool[c].shift();if(x)out.push(x.id)}return out}
 /* répartition du temps par catégorie, arrondie à 5 minutes */
 function themesDe(ids,dur){const cnt={},th={};ids.forEach(id=>{const k=S.techniques[id].categorie;cnt[k]=(cnt[k]||0)+1});cats().forEach(k=>th[k]=Math.round(dur*(cnt[k]||0)/Math.max(1,ids.length)/5)*5);return th}
 const tname=id=>S.techniques[id]?.nom||"";
-function tlist(ok,sel,attr){return cats().map(c=>{const l=vals("techniques").filter(t=>t.categorie===c).sort((a,b)=>lv(a)-lv(b)||a.nom.localeCompare(b.nom));return l.length?`<div><h3 style="font-size:18px;margin:12px 0 6px;color:var(--red)">${esc(cnom(c))}</h3>${l.map(t=>{const off=!ok(t);return `<label class="small" style="display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)"><input type="checkbox" ${attr} value="${esc(t.id)}" ${sel.includes(t.id)?"checked":""} style="width:22px;height:22px;accent-color:var(--red);flex:none"><span style="flex:1">${esc(t.nom)}</span><span class="${off?"warn":"mute"}">${off?"au-dessus du niveau":"niveau "+lv(t)}</span></label>`}).join("")}</div>`:""}).join("")}
+function tlist(ok,sel,attr,gere){return cats().map(c=>{const l=techs().filter(t=>t.categorie===c).sort((a,b)=>lv(a)-lv(b)||a.nom.localeCompare(b.nom));return l.length||gere?`<div><h3 style="font-size:18px;margin:12px 0 6px;color:var(--red)">${esc(cnom(c))}</h3>${l.map(t=>{const off=!ok(t);return `<div style="display:flex;gap:4px;align-items:center;border-bottom:1px solid var(--line)"><label class="small" style="flex:1;display:flex;gap:10px;align-items:center;padding:6px 0"><input type="checkbox" ${attr} value="${esc(t.id)}" ${sel.includes(t.id)?"checked":""} style="width:22px;height:22px;accent-color:var(--red);flex:none"><span style="flex:1">${esc(t.nom)}</span><span class="${off?"warn":"mute"}">${off?"au-dessus du niveau":"niveau "+lv(t)}</span></label>${gere?`<button type="button" class="s" style="flex:none;min-width:40px;min-height:40px;background:none;border:0;color:var(--mute)" data-a="retTech" data-id="${esc(t.id)}" aria-label="Retirer ${esc(t.nom)}">✕</button>`:""}</div>`}).join("")}${gere?`<div style="padding:8px 0"><button type="button" class="s" data-a="newTech" data-cat="${esc(c)}">+ Ajouter</button></div>`:""}</div>`:""}).join("")}
 V.techniques=()=>{
  const sub=`<div class="tabs" style="padding:0;margin-bottom:18px">${[["prep","Préparer le cours"],["bilan","Bilan"],["liste","Liste & niveaux"]].map(([k,l])=>`<button type="button" class="${tsub===k?"on":""}" data-a="tsub" data-t="${k}">${l}</button>`).join("")}</div>`;
  if(!vals("techniques").length)return `<div class="bar"><h2>Techniques &amp; programme</h2></div><div class="card"><p>Aucune technique pour l'instant.</p><button class="p" data-a="seedTech">Ajouter la liste des techniques du club (${DEFAULT_TECH.length})</button> <button data-a="newCat">+ Catégorie</button> <button data-a="newTech">+ Technique</button></div>`;
@@ -253,7 +255,7 @@ TV.prep=()=>{if(!P.date)P.date=nextCourse();
   <div class="card mb" style="padding:16px;margin-top:16px"><h3>2. Comment faire le programme ?</h3>
   <div class="bar" style="margin:0"><button type="button" class="${P.mode==="rnd"?"p":""}" data-a="pm" data-m="rnd">Programme aléatoire</button><button type="button" class="${P.mode==="moi"?"p":""}" data-a="pm" data-m="moi">Je fais mon programme</button></div>
   ${P.mode==="rnd"?`<label>Nombre de techniques<input id="p_nb" type="number" min="1" max="15" value="${P.nb}"></label><div><button type="button" data-a="pagain">Retirer au sort</button></div>`:""}
-  ${P.mode==="moi"?`<p class="small mute">Cochez les techniques. « Au-dessus du niveau » est une simple indication : tout reste cochable.</p>${tlist(okG,P.sel,'data-ps="1"')}`:""}</div>`;
+  ${P.mode==="moi"?`<p class="small mute">Cochez les techniques. « Au-dessus du niveau » est une simple indication : tout reste cochable. Touchez ✕ pour retirer une technique de la liste.</p>${tlist(okG,P.sel,'data-ps="1"',true)}<div class="bar" style="margin:12px 0 0"><button type="button" data-a="newCat">+ Nouvelle catégorie</button></div>`:""}</div>`;
  const right=`${chosen.length?`<div class="card"><h3>3. Programme commun : ${chosen.length} technique${chosen.length>1?"s":""}</h3><ol>${chosen.map(id=>`<li>${esc(tname(id))} <span class="small mute">· ${esc(cnom(S.techniques[id].categorie))}</span></li>`).join("")}</ol>
   ${!g.length&&deja.length?`<p class="small warn">Une séance est déjà notée à cette date (${deja.map(id=>esc(tname(id))).join(", ")}). Ce programme la remplacera.</p>`:""}
   ${P.per?"":`<div class="bar" style="margin:0">${g.length?`<button type="button" class="p" data-a="pper">Passer au programme de chaque élève</button>`:`<button type="button" class="p" data-a="pseance">${deja.length?"Remplacer":"Enregistrer"} la séance du ${esc(fds(P.date))}</button>`}${P.mode==="rnd"?`<button type="button" data-a="pm" data-m="moi">Modifier à la main</button>`:""}</div>`}</div>`:`<div class="card"><h3>3. Programme du cours</h3><p class="small mute">Choisissez une façon de faire le programme à l'étape 2 : il s'affichera ici.</p></div>`}
@@ -269,15 +271,17 @@ TV.bilan=()=>{const {k,tot,cs}=techShare();if(!tot)return `<p class="empty">Le b
  ${rows.map(([c,v])=>`<div class="row"><span>${esc(c)}</span><div class="pr"><i style="width:${Math.round(v*100)}%;background:${trop.includes(c)?"var(--red)":peu.includes(c)?"var(--gold)":"var(--ok)"}"></i></div><em>${Math.round(v*100)}%</em></div>`).join("")}
  <p class="note small">${trop.length?`Trop : <b>${esc(trop.join(", "))}</b>. `:""}${peu.length?`Pas assez : <b>${esc(peu.join(", "))}</b>. `:""}Le programme aléatoire choisit d'abord les catégories les moins travaillées.</p></div></div>
  <div><div class="card"><h3>Derniers cours</h3>${cs.slice().reverse().map(c=>`<p class="small" style="margin:6px 0"><b>${esc(fds(c.date))}</b> · ${c.techniques.map(id=>esc(tname(id))).filter(Boolean).join(", ")}</p>`).join("")}</div></div></div>`};
-TV.liste=()=>{const t=vals("techniques").filter(x=>!tc||x.categorie===tc).sort((a,b)=>lv(a)-lv(b)||a.nom.localeCompare(b.nom));
+TV.liste=()=>{const t=techs().filter(x=>!tc||x.categorie===tc).sort((a,b)=>lv(a)-lv(b)||a.nom.localeCompare(b.nom));
  const used={};coursFaits().forEach(c=>(c.techniques||[]).forEach(id=>used[id]=(used[id]||0)+1));
- const nb={};vals("techniques").forEach(x=>nb[x.categorie]=(nb[x.categorie]||0)+1);
+ const ret=vals("techniques").filter(x=>x.retiree).sort((a,b)=>a.nom.localeCompare(b.nom));
+ const nb={};techs().forEach(x=>nb[x.categorie]=(nb[x.categorie]||0)+1);
  return `<div class="card mb" style="padding:16px;margin-bottom:16px"><h3>Catégories</h3><p class="small mute">Touchez une catégorie pour y ajouter des détails ou la renommer.</p>
  <div class="chips">${catL().map(c=>`<button type="button" class="chip" data-a="editCat" data-id="${esc(c.id)}">${esc(c.nom)} <span class="small">(${nb[c.id]||0})</span></button>`).join("")}</div>
  <div class="bar" style="margin:12px 0 0"><button type="button" class="p" data-a="newCat">+ Nouvelle catégorie</button></div></div>
  <div class="bar"><select id="tc" aria-label="Catégorie"><option value="">Toutes les catégories</option>${catL().map(c=>`<option value="${esc(c.id)}" ${tc===c.id?"selected":""}>${esc(c.nom)}</option>`).join("")}</select><button class="p" data-a="newTech">+ Technique</button></div>
  <p class="small mute">Le niveau est le grade à partir duquel on peut travailler la technique (un élève va jusqu'au grade suivant). Changez-le directement dans la liste.</p>
- <table class="stack"><thead><tr><th>Technique</th><th>Catégorie</th><th>Niveau</th><th>Travaillée</th></tr></thead><tbody>${t.map(x=>`<tr><td><a href="#" data-a="editTech" data-id="${esc(x.id)}"><b>${esc(x.nom)}</b></a><div class="small mute">${esc(x.description||"")}</div></td><td>${esc(cnom(x.categorie))}</td><td><select data-tlv="${esc(x.id)}" aria-label="Niveau" style="width:auto">${niveaux().map(g=>`<option value="${g}" ${lv(x)===g?"selected":""}>niveau ${g}</option>`).join("")}</select></td><td>${used[x.id]||0} cours</td></tr>`).join("")}</tbody></table>`};
+ <table class="stack"><thead><tr><th>Technique</th><th>Catégorie</th><th>Niveau</th><th>Travaillée</th></tr></thead><tbody>${t.map(x=>`<tr><td><a href="#" data-a="editTech" data-id="${esc(x.id)}"><b>${esc(x.nom)}</b></a><div class="small mute">${esc(x.description||"")}</div></td><td>${esc(cnom(x.categorie))}</td><td><select data-tlv="${esc(x.id)}" aria-label="Niveau" style="width:auto">${niveaux().map(g=>`<option value="${g}" ${lv(x)===g?"selected":""}>niveau ${g}</option>`).join("")}</select></td><td>${used[x.id]||0} cours</td></tr>`).join("")}</tbody></table>
+ ${ret.length?`<details style="margin-top:16px"><summary style="cursor:pointer;min-height:36px">Techniques retirées (${ret.length})</summary>${ret.map(x=>`<div class="bar" style="margin:6px 0"><span style="flex:1">${esc(x.nom)}</span><button type="button" class="s" data-a="remetTech" data-id="${esc(x.id)}">Remettre</button></div>`).join("")}</details>`:""}`};
 
 V.materiel=()=>{
  const m=vals("materiel").sort((a,b)=>(a.categorie||"").localeCompare(b.categorie||"")||a.nom.localeCompare(b.nom));
@@ -442,8 +446,8 @@ function fiche(id,tab="infos"){
   <div><button type="button" class="p" data-a="addMsg" data-id="${esc(id)}">Ajouter le message</button></div>
   <h3>Échanges avec l'élève</h3>${m.length?m.map(x=>`<div class="card"><p class="small mute" style="margin:0 0 4px">${esc(fds(x.date))} · <b>${x.de==="eleve"?(x.type==="Réponse"?"Réponse de l'élève":"Message de l'élève"):esc(x.type)}</b>${x.de!=="eleve"?(x.lu?' · <span class="ok">lu</span>':' · <span class="mute">pas encore lu</span>'):""}${x.efface?' · <span class="mute">effacé par l\'élève</span>':""}</p>${x.citation?`<p class="small mute" style="margin:0 0 4px">En réponse à : « ${esc(x.citation)} »</p>`:""}<p style="margin:0 0 8px;white-space:pre-wrap">${esc(x.texte)}</p><div class="bar" style="margin:0"><button type="button" class="s" data-a="delMsg" data-id="${esc(id)}" data-m="${esc(x.id)}">Retirer</button></div></div>`).join(""):'<p class="mute small">Aucun message pour l\'instant.</p>'}`}
  if(tab==="tech"){const acq=new Set(e.techniquesAcquises||[]),cap=capG(e.grade),nx=gnext(e.grade),but=nx?"jusqu'au "+esc(nx.nom):"jusqu'au niveau "+cap;
-  const t=vals("techniques").filter(x=>lv(x)<=cap).sort((a,b)=>(a.grade||0)-(b.grade||0));
-  const need=t.filter(x=>lv(x)===cap);
+  const t=vals("techniques").filter(x=>lv(x)<=cap&&(!x.retiree||acq.has(x.id))).sort((a,b)=>(a.grade||0)-(b.grade||0));
+  const need=t.filter(x=>lv(x)===cap&&!x.retiree);
   body=`<p class="small mute">Cochez ce que l'élève maîtrise. Programme affiché ${but}.</p>
   ${need.length?`<p class="note small">Pour le ${nx?esc(nx.nom):"niveau "+cap} : <b>${need.filter(x=>acq.has(x.id)).length} / ${need.length}</b> techniques acquises.</p>`:""}
   ${cats().map(c=>{const l=t.filter(x=>x.categorie===c);return l.length?`<div><h3 style="font-size:18px;margin-bottom:6px">${esc(cnom(c))}</h3><div class="chips">${l.map(x=>`<button type="button" class="chip ${acq.has(x.id)?"on":""}" data-a="tgl" data-id="${esc(x.id)}">${esc(x.nom)} <span class="small">(${x.grade||0})</span></button>`).join("")}</div></div>`:""}).join("")||'<p class="empty">Aucune technique dans le programme. Ajoutez-en dans l\'onglet Techniques.</p>'}`;
@@ -469,7 +473,7 @@ function coursM(id,date){
  <div class="f2"><label>Date<input id="k_date" type="date" value="${esc(x.date)}"></label><label>Durée (minutes)<input id="k_dur" type="number" min="15" step="15" value="${Number(x.duree)||120}"></label><label>Intitulé<input id="k_tit" value="${esc(x.titre||"")}" placeholder="Cours collectif"></label></div>
  <h3>Répartition du temps <span id="gauge" class="gauge"></span></h3>
  ${cats().map((k,i)=>`<div class="sl"><span>${esc(cnom(k))}</span><input type="range" min="0" max="120" step="5" id="th${i}" data-th="${esc(k)}" value="${Number(x.themes?.[k])||0}" aria-label="${esc(cnom(k))}"><b id="thv${i}">${Number(x.themes?.[k])||0} min</b></div>`).join("")}
- <h3>Techniques travaillées</h3><div class="chips" id="ktech">${vals("techniques").sort((a,b)=>a.nom.localeCompare(b.nom)).map(t=>`<button type="button" class="chip ${(x.techniques||[]).includes(t.id)?"on":""}" data-a="ktg" data-id="${esc(t.id)}">${esc(t.nom)}</button>`).join("")||'<span class="small mute">Ajoutez des techniques dans l\'onglet Techniques.</span>'}</div>
+ <h3>Techniques travaillées</h3><div class="chips" id="ktech">${vals("techniques").filter(t=>!t.retiree||(x.techniques||[]).includes(t.id)).sort((a,b)=>a.nom.localeCompare(b.nom)).map(t=>`<button type="button" class="chip ${(x.techniques||[]).includes(t.id)?"on":""}" data-a="ktg" data-id="${esc(t.id)}">${esc(t.nom)}</button>`).join("")||'<span class="small mute">Ajoutez des techniques dans l\'onglet Techniques.</span>'}</div>
  <label>Note de séance<textarea id="k_note">${esc(x.note||"")}</textarea></label>
  <h3>Appel <span class="small mute" id="cnt"></span></h3>
  <div class="bar" style="margin:0"><button type="button" class="s" data-a="allP">Tous les attendus présents</button></div>
@@ -483,13 +487,19 @@ function gauge(){let t=0;dlg.querySelectorAll("[data-th]").forEach(r=>{const v=N
 function count(){const v=Object.values(modal.pres);$("cnt").textContent=`${v.filter(x=>x==="P").length} présents · ${v.filter(x=>x==="E").length} excusés · ${v.filter(x=>x==="A").length} absents`}
 
 const nivOpts=n=>niveaux().map(g=>`<option value="${g}" ${n===g?"selected":""}>${esc((GL().find(x=>x.niveau===g)?.nom||"Niveau "+g).replace(/, 1re partie$/,""))}</option>`).join("");
-function techM(id){const t=id?S.techniques[id]:{categorie:tc||cats()[0],grade:1};if(!t)return;
+function techM(id,cat){const t=id?S.techniques[id]:{categorie:cat||(tsub==="liste"&&tc)||cats()[0],grade:1};if(!t)return;
  openM(`<form method="dialog">${head(id?esc(t.nom):"Nouvelle technique")}<div class="mb"><label>Nom<input id="t_nom" value="${esc(t.nom)}" placeholder="Ex. Siu Nim Tao, 1re section"></label>
  <div class="f2"><label>Catégorie<select id="t_cat">${catL().map(c=>`<option value="${esc(c.id)}" ${t.categorie===c.id?"selected":""}>${esc(c.nom)}</option>`).join("")}<option value="${NEUF}">+ Nouvelle catégorie…</option></select></label><label id="t_ncl" hidden>Nom de la nouvelle catégorie<input id="t_nc" placeholder="Ex. Lat Sao"></label><label>Grade où elle est exigée<select id="t_gr">${nivOpts(lv(t))}</select></label></div>
  <label>Description / points clés<textarea id="t_desc">${esc(t.description)}</textarea></label>
  <label>Lien vidéo privé (facultatif)<input id="t_url" type="url" value="${esc(t.video)}" placeholder="https://…"></label>
  ${t.video&&/^https:\/\//.test(t.video)?`<a href="${esc(t.video)}" target="_blank" rel="noopener">Ouvrir la vidéo</a>`:""}
- </div><div class="mf">${id?`<button type="button" data-a="delTech" data-id="${esc(id)}">Supprimer</button>`:""}<span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="p" data-a="saveTechnique" data-id="${esc(id||"")}">Enregistrer</button></div></form>`,{t:"tech",id})}
+ </div><div class="mf">${id?`<button type="button" data-a="retTech" data-id="${esc(id)}">Retirer</button>`:""}<span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="p" data-a="saveTechnique" data-id="${esc(id||"")}">Enregistrer</button></div></form>`,{t:"tech",id})}
+
+/* Pendant « Je fais mon programme », ce qu'on vient d'ajouter est coché tout de suite. */
+const enPrep=()=>view==="techniques"&&tsub==="prep"&&P.mode==="moi";
+function coche(ids){if(enPrep()&&ids.length){P.sel=[...new Set([...P.sel,...ids])];P.per=null}}
+function retM(id){const t=S.techniques[id];if(!t)return;
+ openM(`<form method="dialog">${head("Retirer cette technique ?")}<div class="mb"><p><b>${esc(t.nom)}</b> ne sera plus proposée.</p><p class="small mute">Les cours déjà donnés et les fiches des élèves ne changent pas. Vous pourrez la remettre dans « Liste &amp; niveaux ».</p></div><div class="mf"><span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="p" data-a="retTechOk" data-id="${esc(id)}">Retirer</button></div></form>`,{t:"ret",id})}
 
 /* ---------- Catégories de techniques ---------- */
 const NEUF="__nouvelle__";
@@ -497,7 +507,7 @@ const propre=v=>v.trim().replace(/\s+/g," "),pareil=(a,b)=>a.toLowerCase()===b.t
 /* Dans une catégorie créée par le prof, « base » seul ne dirait rien dans un programme de cours : on note « Lat Sao : base ». */
 const detail=(c,n)=>CATS_BASE.includes(c.id)||n.toLowerCase().includes(c.nom.toLowerCase())?n:`${c.nom} : ${n}`;
 function catM(id){const c=id?catL().find(x=>x.id===id):{nom:""};if(!c)return;
- const l=id?vals("techniques").filter(t=>t.categorie===id).sort((a,b)=>lv(a)-lv(b)||a.nom.localeCompare(b.nom)):[];
+ const l=id?techs().filter(t=>t.categorie===id).sort((a,b)=>lv(a)-lv(b)||a.nom.localeCompare(b.nom)):[];
  openM(`<form method="dialog">${head(id?esc(c.nom):"Nouvelle catégorie")}<div class="mb"><label>Nom de la catégorie<input id="c_nom" value="${esc(c.nom)}" placeholder="Ex. Lat Sao"></label>
  ${l.length?`<h3>Déjà dans cette catégorie</h3><div class="chips">${l.map(t=>`<button type="button" class="chip" data-a="editTech" data-id="${esc(t.id)}">${esc(t.nom)}</button>`).join("")}</div>`:""}
  <label>${id?"Ajouter des détails":"Détails"} (un par ligne)<textarea id="c_det" rows="4" placeholder="base&#10;avancé&#10;couteaux"></textarea></label>
@@ -510,7 +520,7 @@ async function saveCats(l){if(!S.config.club&&!loaded.has("config")){toast("Rég
 async function ajouteCat(v){const n=propre(v),l=catL();
  if(!n){toast("Indiquez le nom de la catégorie");return null}
  if(l.some(c=>pareil(c.nom,n))){toast("Cette catégorie existe déjà");return null}
- let id=n,i=2;while(id===NEUF||l.some(c=>c.id===id))id=`${n} (${i++})`;
+ let id=n,i=2;while(id===NEUF||l.some(c=>c.id===id)||vals("techniques").some(t=>t.categorie===id))id=`${n} (${i++})`;
  const c={id,nom:n};return await saveCats([...l,c])?c:null}
 
 /* ---------- Grades ---------- */
@@ -625,7 +635,7 @@ const A={
  patt:()=>{P.grp=actifs().filter(e=>attendu(e,P.date)===1).map(e=>e.id);P.sel=P.sel.filter(id=>S.techniques[id]);if(P.mode==="rnd")P.sel=tdraw(okG,P.nb);P.per=null;render()},
  pagain:()=>{P.sel=tdraw(okG,P.nb);P.per=null;render()},
  pper:()=>{P.per={};P.open=P.grp[0]||null;render()},
- pextra:d=>{const e=S.eleves[d.id],p=P.per[d.id],m=0;const pool=vals("techniques").filter(t=>okE(e,t)&&!p.t.includes(t.id)).sort((a,b)=>lv(b)-lv(a)||Math.random()-.5).slice(0,6).sort(()=>Math.random()-.5).slice(0,2);p.t.push(...pool.map(t=>t.id));P.open=d.id;render();toast(pool.length?pool.length+" technique(s) ajoutée(s)":"Plus rien à ajouter à son niveau")},
+ pextra:d=>{const e=S.eleves[d.id],p=P.per[d.id],m=0;const pool=techs().filter(t=>okE(e,t)&&!p.t.includes(t.id)).sort((a,b)=>lv(b)-lv(a)||Math.random()-.5).slice(0,6).sort(()=>Math.random()-.5).slice(0,2);p.t.push(...pool.map(t=>t.id));P.open=d.id;render();toast(pool.length?pool.length+" technique(s) ajoutée(s)":"Plus rien à ajouter à son niveau")},
  /* séance prévue sans élèves : les techniques et la répartition du temps, l'appel se fera le jour même */
  async pseance(){const date=P.date||today(),c=vals("cours").find(x=>x.date===date),t=P.sel.filter(id=>S.techniques[id]);if(!t.length)return;
   const dur=Number(c?.duree)||CAL.duree(date);
@@ -637,11 +647,14 @@ const A={
   const pres={...(c?.presences||{})};P.grp.forEach(id=>{if(!pres[id])pres[id]="P"});
   const o={...(c||{titre:"Cours collectif",duree:dur}),date,techniques:u,programmes:prog,themes:themesDe(u,dur),presences:pres};o.statut=Object.keys(pres).length&&date<=today()?"fait":"prévu";if(c)o.id=c.id;
   await save("cours",o);toast("Programme enregistré dans "+Object.keys(prog).length+" fiche(s)");P.sel=[];P.per=null;P.mode="";P.grp=[];render()},
- newTech:()=>techM(null),editTech:d=>techM(d.id),
+ newTech:d=>techM(null,d.cat),editTech:d=>techM(d.id),
  async saveTechnique(d){if(!fv("t_nom")){toast("Indiquez un nom");return}const u=fv("t_url");
   const c=fv("t_cat")===NEUF?await ajouteCat(fv("t_nc")):catL().find(x=>x.id===fv("t_cat"));if(!c)return;
-  await save("techniques",{...(d.id?S.techniques[d.id]:{}),...(d.id?{id:d.id}:{}),nom:d.id?fv("t_nom"):detail(c,fv("t_nom")),categorie:c.id,grade:Number(fv("t_gr")),description:fv("t_desc"),video:/^https:\/\//.test(u)?u:""});closeM();toast("Technique enregistrée")},
- async delTech(d){if(await confirmM("Supprimer cette technique du programme ?")){await del("techniques",d.id);closeM()}},
+  const id=await save("techniques",{...(d.id?S.techniques[d.id]:{}),...(d.id?{id:d.id}:{}),nom:d.id?fv("t_nom"):detail(c,fv("t_nom")),categorie:c.id,grade:Number(fv("t_gr")),description:fv("t_desc"),video:/^https:\/\//.test(u)?u:""});if(!d.id)coche([id]);closeM();render();toast("Technique enregistrée")},
+ retTech:d=>retM(d.id),
+ async retTechOk(d){const t=S.techniques[d.id];if(!t)return;await save("techniques",{...t,retiree:true});
+  P.sel=P.sel.filter(x=>x!==d.id);Object.values(P.per||{}).forEach(p=>p.t=p.t.filter(x=>x!==d.id));closeM();render();toast("Technique retirée")},
+ async remetTech(d){const t=S.techniques[d.id];if(!t)return;await save("techniques",{...t,retiree:false});toast("Technique remise dans la liste")},
  newCat:()=>catM(null),editCat:d=>catM(d.id),
  async saveCat(d){const l=catL(),n=propre(fv("c_nom")),gr=Number(fv("c_gr")),det=fv("c_det").split("\n").map(propre).filter(Boolean);let c;
   if(d.id){c=l.find(x=>x.id===d.id);if(!c)return;if(!n){toast("Indiquez le nom de la catégorie");return}
@@ -649,10 +662,11 @@ const A={
    if(n!==c.nom){const av=c.nom+" : ",tl=vals("techniques").filter(t=>t.categorie===c.id&&t.nom.startsWith(av));c.nom=n;if(!await saveCats(l))return;
     for(const t of tl)await save("techniques",{...t,nom:`${n} : ${t.nom.slice(av.length)}`})}}
   else{c=await ajouteCat(n);if(!c)return}
-  const deja=vals("techniques").filter(t=>t.categorie===c.id).map(t=>t.nom);let k=0;
-  for(const x of det){const nm=detail(c,x);if(deja.some(y=>pareil(y,nm)))continue;deja.push(nm);k++;await save("techniques",{nom:nm,categorie:c.id,grade:gr,description:""})}
-  tsub="liste";tc="";closeM();render();toast((d.id?"Catégorie enregistrée":"Catégorie ajoutée")+(k?`, ${k} détail${k>1?"s":""} en plus`:""))},
- async delCat(d){const l=catL(),n=vals("techniques").filter(t=>t.categorie===d.id).length;
+  const deja=vals("techniques").filter(t=>t.categorie===c.id),ids=[];
+  for(const x of det){const nm=detail(c,x);const y=deja.find(t=>pareil(t.nom,nm));if(y&&!y.retiree)continue;
+   const t=y?{...y,retiree:false}:{nom:nm,categorie:c.id,grade:gr,description:""},id=await save("techniques",t);ids.push(id);if(y)y.retiree=false;else deja.push({...t,id})}
+  const k=ids.length;coche(ids);if(!enPrep()){tsub="liste";tc=""}closeM();render();toast((d.id?"Catégorie enregistrée":"Catégorie ajoutée")+(k?`, ${k} détail${k>1?"s":""} en plus`:""))},
+ async delCat(d){const l=catL(),n=techs().filter(t=>t.categorie===d.id).length;
   if(n){toast(`Impossible : elle contient encore ${n} technique${n>1?"s":""}`);return}if(l.length<2){toast("Gardez au moins une catégorie");return}
   if(await confirmM("Supprimer cette catégorie ?")&&await saveCats(l.filter(c=>c.id!==d.id))){if(tc===d.id)tc="";closeM();render();toast("Catégorie supprimée")}},
  newGrade:()=>gradeM(null),editGrade:d=>gradeM(Number(d.id)),
