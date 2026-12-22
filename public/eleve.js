@@ -1,5 +1,5 @@
-// Espace élève : progression, messages de Seb, demandes, stages et coordonnées.
-import { listeGrades, nomGrade, suivant } from "./grades.js";
+// Espace élève : progression, programme (techniques), parcours, messages de Seb, demandes, stages et coordonnées.
+import { listeGrades, nomGrade, suivant, niveauVise } from "./grades.js";
 export function startEleve(api, eleveId, uid) {
   const $ = (i) => document.getElementById(i);
   const { esc, toast } = api;
@@ -14,16 +14,17 @@ export function startEleve(api, eleveId, uid) {
   const gname = (g) => esc(nomGrade(listeGrades(cfg), g));
   const SL = { P: "Présent", E: "Excusé", A: "Absent" }, SC = { P: "ok", E: "warn", A: "bad" };
 
-  let me = null, msgs = {}, stages = {}, cfg = {}, cmds = {};
+  let me = null, msgs = {}, stages = {}, cfg = {}, cmds = {}, techs = {};
   // Réponse en cours (id du message de Seb). Peut venir du bouton « Répondre » d'une notification.
   let repId = sessionStorage.getItem("wt-rep") || "";
   sessionStorage.removeItem("wt-rep");
-  $("nav").innerHTML = [["accueil", "Ma progression"], ["messages", "Messages"], ["stages", "Stages"], ["commandes", "Vêtements"], ["profil", "Mes coordonnées"]].map(([h, l]) => `<a href="#${h}">${l}</a>`).join("");
+  $("nav").innerHTML = [["accueil", "Ma progression"], ["programme", "Mon programme"], ["messages", "Messages"], ["stages", "Stages"], ["commandes", "Vêtements"], ["profil", "Mes coordonnées"]].map(([h, l]) => `<a href="#${h}">${l}</a>`).join("");
 
   api.watchDoc("eleves", eleveId, (d) => { me = d; render(); });
   api.watch("messages", (o) => { msgs = o; render(); }, api.query("messages", "eleveId", eleveId));
   api.watch("stages", (o) => { stages = o; render(); });
   api.watch("commandes", (o) => { cmds = o; render(); }, api.query("commandes", "eleveId", eleveId));
+  api.watch("techniques", (o) => { techs = o; render(); });
   api.watchDoc("config", "club", (d) => { cfg = d || {}; render(); });
 
   const V = {};
@@ -47,11 +48,48 @@ export function startEleve(api, eleveId, uid) {
       <p class="small" style="margin:4px 0">${r(Math.min(h, c))} h sur ${c} h${h >= c ? " : <b>tu peux passer ton grade !</b>" : `. Encore ${r(c - h)} h.`}${s.total ? ` · 🥋 ${Number(s.total)} h de pratique au total` : ""}</p>
       ${p ? `<a href="#stages" class="stline ${p.ok ? "ok" : ""}">🥋 Stage ${esc(fds(ns.date))} : +${p.add} h ${p.ok ? "→ tu peux passer ton grade !" : `→ ${p.t} h sur ${c}`}${(ns.inscrits || []).includes(eleveId) ? " · inscrit ✓" : " · m'inscrire ›"}</a>` : ""}</div>`; })()}
     <div class="kpis" style="margin-top:14px"><div class="card kpi"><b>${s.assiduite == null ? "—" : Number(s.assiduite) + "%"}</b><span>présence sur 3 mois</span></div><div class="card kpi"><b>${esc(s.derniere ? fds(s.derniere) : "—")}</b><span>dernier cours</span></div></div>
+    ${(() => { const p = prog(), n = revoir().length, l = [p.visible && p.need.length ? `${p.need.filter(acquis).length} / ${p.need.length} techniques validées pour ton prochain grade` : "", n ? `${n} technique${n > 1 ? "s" : ""} à revoir à la maison` : ""].filter(Boolean);
+      return l.length ? `<a href="#programme" class="stline" style="margin:0 0 14px">📖 ${l.join(" · ")} ›</a>` : ""; })()}
     ${me.objectif ? `<p class="note"><b>Mon prochain objectif :</b> ${esc(me.objectif)}</p>` : ""}
     ${last ? `<div class="card msgc ${last.lu ? "lu" : ""}" style="margin:14px 0"><p class="small mute" style="margin:0">${esc(fds(last.date))} · ${esc(last.type || "Message")} de Seb</p><p style="white-space:pre-wrap">${esc(last.texte)}</p><a href="#messages">Voir tous les messages</a></div>` : ""}
     <div class="cols"><div class="card"><h3>Thèmes travaillés</h3>${th.length ? th.map(([k, v]) => `<div class="row"><span>${esc(k)}</span><div class="pr g"><i style="width:${(v / tm) * 100}%"></i></div><em>${Number(v)} h</em></div>`).join("") : '<p class="mute small">Pas encore de cours enregistré.</p>'}</div>
     <div class="card"><h3>Mes derniers cours</h3>${(s.historique || []).length ? `<ul class="list">${s.historique.map((h) => `<li>${esc(fds(h.date))} : <span class="${SC[h.s] || ""}">${SL[h.s] || ""}</span>${(h.t || []).length ? `<br><span class="small mute">${h.t.map(esc).join(", ")}</span>` : ""}</li>`).join("")}</ul>` : '<p class="mute small">Aucun cours.</p>'}
-    <p class="small mute">Cours : ${esc(cfg.horaire || "lundi et jeudi, 20h00 – 22h00")}</p></div></div>`;
+    <p class="small mute">Cours : ${esc(cfg.horaire || "lundi et jeudi, 20h00 – 22h00")}</p></div></div>
+    ${parcours()}`;
+  };
+  /* ---------- Mon programme : à revoir à la maison + techniques du prochain grade ---------- */
+  const niv = (t) => Number(t.grade) || 0;
+  const acquis = (t) => (me.techniquesAcquises || []).includes(t.id);
+  const revoir = () => (me.suivi?.revoir?.t || []).map((id) => techs[id]).filter(Boolean);
+  // Le grade ne bloque rien : la liste est un repère, et une technique validée au-dessus du niveau reste affichée.
+  // Tant que Seb n'a pas validé les niveaux (cfg.programmeVisible), l'élève ne voit que les techniques déjà cochées ; le prof voit tout dans l'aperçu.
+  const prog = () => {
+    const l = listeGrades(cfg), next = suivant(l, me.grade), cap = niveauVise(l, me.grade), visible = !!next && (!!cfg.programmeVisible || !!api.apercu);
+    const all = Object.values(techs).sort((a, b) => niv(a) - niv(b) || String(a.nom).localeCompare(String(b.nom))), need = all.filter((t) => niv(t) === cap);
+    return { next, visible, need, avant: visible ? all.filter((t) => niv(t) < cap && !acquis(t)) : [], autres: all.filter((t) => acquis(t) && !(visible && niv(t) === cap)) };
+  };
+  const tli = (t, coche = true) => `<li>${coche ? `<span class="tck ${acquis(t) ? "on" : ""}" role="img" aria-label="${acquis(t) ? "Validée par Seb" : "Pas encore validée"}">${acquis(t) ? "✓" : ""}</span>` : ""}<div><b>${esc(t.nom)}</b>${t.description ? `<p class="small mute">${esc(t.description)}</p>` : ""}${okUrl(t.video) ? `<a class="btn" href="${esc(t.video)}" target="_blank" rel="noopener">▶ Voir la vidéo</a>` : ""}</div></li>`;
+  const tul = (l, coche) => `<ul class="tlist">${l.map((t) => tli(t, coche)).join("")}</ul>`;
+  V.programme = () => {
+    const r = revoir(), p = prog(), n = p.need.filter(acquis).length;
+    return `<div class="bar"><h2>Mon programme</h2></div>
+    <div class="card" style="margin-bottom:14px"><h3>🏠 À revoir à la maison</h3>${r.length ? `<p class="small mute" style="margin:4px 0 0">Vu au cours du ${esc(fds(me.suivi.revoir.date))}</p>${tul(r, false)}` : '<p class="mute small">Les techniques de ton dernier cours apparaîtront ici quand Seb les aura notées.</p>'}</div>
+    <div class="card" style="margin-bottom:14px"><h3>🥋 ${p.next ? `Pour ton prochain grade : ${esc(p.next.nom)}` : "Mon prochain grade"}</h3>
+    ${api.apercu && p.next && !cfg.programmeVisible ? '<p class="note small">Cette liste n\'est pas encore visible par les élèves. Pour la montrer : Techniques, puis Liste &amp; niveaux.</p>' : ""}
+    ${!p.next ? '<p class="small">Tu as le dernier grade de la liste. Parles-en à Seb pour la suite.</p>' : !p.visible ? '<p class="mute small">Seb prépare la liste des techniques. Elle apparaîtra bientôt ici.</p>' : p.need.length ? `<p style="margin:6px 0"><b>${n} / ${p.need.length}</b> validée${n > 1 ? "s" : ""} par Seb</p><div class="pr g"><i style="width:${(n / p.need.length) * 100}%"></i></div>${tul(p.need)}` : '<p class="small">Pas de nouvelle technique pour ce grade : perfectionne celles que tu connais déjà.</p>'}
+    ${p.visible ? '<p class="small mute" style="margin:10px 0 0">Seb coche une technique quand tu la maîtrises. C\'est un repère : tu peux en travailler d\'autres avec lui.</p>' : ""}</div>
+    ${p.avant.length ? `<details class="card" style="margin-bottom:14px"><summary><b>Des grades précédents, pas encore cochées (${p.avant.length})</b></summary>${tul(p.avant)}</details>` : ""}
+    ${p.autres.length ? `<details class="card"><summary><b>${p.visible ? "Autres techniques" : "Techniques"} déjà validées (${p.autres.length})</b></summary>${tul(p.autres)}</details>` : ""}`;
+  };
+  // Mon parcours : inscription, passages de grade et stages dont Seb a validé la présence, du plus récent au plus ancien.
+  const parcours = () => {
+    const h = (me.historiqueGrades || []).filter((x) => x.date).map((x) => ({ date: x.date, ic: "🏅", t: gname(x.grade), s: "Passage de grade", o: 2 }));
+    // Grade noté directement dans la fiche, sans passage enregistré dans l'appli.
+    if (me.dernierPassage && !h.some((x) => x.date === me.dernierPassage)) h.push({ date: me.dernierPassage, ic: "🏅", t: gname(me.grade), s: "Passage de grade", o: 2 });
+    Object.values(stages).filter((x) => x.date <= today() && (x.presents || []).includes(eleveId)).forEach((x) => h.push({ date: x.date, ic: "🥋", t: esc(x.titre || "Stage"), s: `Stage · +${Number(x.heures) || Number(cfg.heuresStage) || 5} h`, o: 1 }));
+    if (me.inscription) h.push({ date: me.inscription, ic: "👋", t: "Inscription au club", s: "", o: 0 });
+    h.sort((a, b) => (a.date === b.date ? b.o - a.o : a.date < b.date ? 1 : -1));
+    return `<div class="card" style="margin-top:22px"><h3>Mon parcours</h3>${h.length ? `<ul class="tlist">${h.map((x) => `<li><span aria-hidden="true">${x.ic}</span><div><b>${x.t}</b><p class="small mute">${esc(fd(x.date))}${x.s ? " · " + x.s : ""}</p></div></li>`).join("")}</ul>` : '<p class="mute small">Tes grades et tes stages apparaîtront ici.</p>'}</div>`;
   };
   V.messages = () => {
     const m = Object.values(msgs).filter((x) => !x.efface).sort((a, b) => ((a.cree || a.date) < (b.cree || b.date) ? 1 : -1));

@@ -1,5 +1,5 @@
 // Espace professeur : porté du prototype. Les données passent par Firestore (api), qui garde les modifications hors ligne et synchronise tout seul.
-import { listeGrades, trouve, nomGrade, suivant } from "./grades.js";
+import { listeGrades, trouve, nomGrade, suivant, niveauVise } from "./grades.js";
 export function startProf(api){
 
 const CATS=["Formes","Chi Sao","Mouvements de bras","Déplacements","Défenses","Sparring","Jambes et armes"];
@@ -54,12 +54,15 @@ function boot(){
 /* Résumé de progression recopié dans la fiche, pour que l'élève le voie dans son espace */
 let lastSync={};
 function syncSuivi(){if(loaded.size<COLS.length)return;
- vals("eleves").forEach(e=>{const s=stat(e);const su={total:s.tot,heures:s.h,heuresStage:s.hs,cible:s.cible,pct:s.pct,assiduite:s.ass,derniere:s.last||"",historique:s.hist.slice(0,6).map(h=>({date:h.date,s:h.s,t:(S.cours[h.id]?.programmes?.[e.id]?.t||[]).map(id=>S.techniques[id]?.nom).filter(Boolean)})),themes:Object.fromEntries(Object.entries(s.th).map(([k,v])=>[k,Math.round(v/6)/10]))};
+ vals("eleves").forEach(e=>{const s=stat(e);const su={total:s.tot,heures:s.h,heuresStage:s.hs,cible:s.cible,pct:s.pct,assiduite:s.ass,derniere:s.last||"",historique:s.hist.slice(0,6).map(h=>({date:h.date,s:h.s,t:(S.cours[h.id]?.programmes?.[e.id]?.t||[]).map(id=>S.techniques[id]?.nom).filter(Boolean)})),themes:Object.fromEntries(Object.entries(s.th).map(([k,v])=>[k,Math.round(v/6)/10])),revoir:aRevoir(e)};
   const j=JSON.stringify(su);if(j!==JSON.stringify(e.suivi||null)&&lastSync[e.id]!==j){lastSync[e.id]=j;api.update("eleves",e.id,{suivi:su})}
   // Passeport : page publique du parcours (sans coordonnées ni infos médicales), ouverte par le QR code.
   if(!e.passeport){if(!lastSync["p_"+e.id]){lastSync["p_"+e.id]="1";api.update("eleves",e.id,{passeport:ptoken()})}return}
   const pd=passData(e,s),pj=JSON.stringify(pd),old=S.passeports[e.passeport];
   if(lastSync["pp_"+e.id]!==pj&&(!old||JSON.stringify({...old,id:undefined,maj:undefined})!==JSON.stringify({...pd,maj:undefined}))){lastSync["pp_"+e.id]=pj;api.set("passeports",e.passeport,pd)}})}
+// « À revoir à la maison » : techniques du dernier cours suivi par l'élève où des techniques sont notées (son programme à lui, sinon celles du cours).
+function aRevoir(e){const te=c=>{const p=c.programmes?.[e.id]?.t||[];return(p.length?p:c.techniques||[]).filter(id=>S.techniques[id])};
+ const c=coursFaits().filter(x=>x.presences?.[e.id]==="P"&&te(x).length).pop();return c?{date:c.date,t:te(c)}:null}
 const ptoken=()=>{const c="abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";return [...crypto.getRandomValues(new Uint32Array(22))].map(x=>c[x%c.length]).join("")};
 function passData(e,s){const cf=coursFaits(),c=cfg();let coursH=0;cf.forEach(x=>{if(x.presences?.[e.id]==="P")coursH+=(Number(x.duree)||120)/60});
  const st=vals("stages").filter(x=>x.date<=today()&&(x.presents||[]).includes(e.id)).sort((a,b)=>a.date<b.date?-1:1).map(x=>({date:x.date,titre:x.titre||"",heures:Number(x.heures)||Number(c.heuresStage)||5}));
@@ -207,7 +210,7 @@ const DEFAULT_TECH=[["Formes","1re forme : Siu Nim Tao",1],["Formes","2e forme :
  ["Sparring","Sparring léger contrôlé",2],["Sparring","Sparring avec contraintes (Chi Sao vers frappe)",3],["Sparring","Sparring libre",5],
  ["Jambes et armes","Coups de pied bas",5],["Jambes et armes","Bâton long (Luk Dim Boon Kwun)",10],["Jambes et armes","Couteaux papillons (Baat Jaam Dao)",12]];
 const lv=t=>Number(t.grade)||0;
-const capG=g=>gnext(g)?.niveau??(trouve(GL(),g)?.niveau??(Number(g)||0))+1; // on travaille jusqu'au niveau du grade suivant
+const capG=g=>niveauVise(GL(),g); // on travaille jusqu'au niveau du grade suivant
 /* niveau réel d'un élève : son grade + 1, ou plus si Seb l'a relevé (expérience dans d'autres arts martiaux) */
 const capE=e=>Math.max(capG(e?.grade),Number(e?.niveauPratique)||0);
 const okE=(e,t)=>lv(t)<=capE(e)||(e?.debloque||[]).includes(t.categorie);
@@ -255,8 +258,9 @@ TV.bilan=()=>{const {k,tot,cs}=techShare();if(!tot)return `<p class="empty">Le b
 TV.liste=()=>{const t=vals("techniques").filter(x=>!tc||x.categorie===tc).sort((a,b)=>lv(a)-lv(b)||a.nom.localeCompare(b.nom));
  const used={};coursFaits().forEach(c=>(c.techniques||[]).forEach(id=>used[id]=(used[id]||0)+1));
  return `<div class="bar"><select id="tc" aria-label="Catégorie"><option value="">Toutes les catégories</option>${CATS.map(c=>`<option ${tc===c?"selected":""}>${esc(c)}</option>`).join("")}</select><button class="p" data-a="newTech">+ Technique</button></div>
+ <div class="note small" style="margin-bottom:14px">${cfg().programmeVisible?`<p style="margin:0 0 8px"><b class="ok">✓ Les élèves voient ce programme.</b> Chacun voit les techniques de son prochain grade, avec celles que vous avez cochées dans sa fiche.</p><button type="button" class="s" data-a="progVis" data-v="">Cacher aux élèves</button>`:`<p style="margin:0 0 8px"><b>Les élèves ne voient pas encore ce programme.</b> Vérifiez les niveaux ci-dessous, puis montrez-le : chacun verra les techniques de son prochain grade.</p><button type="button" class="p" data-a="progVis" data-v="1">Les niveaux sont bons : montrer aux élèves</button>`}</div>
  <p class="small mute">Le niveau est le grade à partir duquel on peut travailler la technique (un élève va jusqu'au grade suivant). Changez-le directement dans la liste.</p>
- <table class="stack"><thead><tr><th>Technique</th><th>Catégorie</th><th>Niveau</th><th>Travaillée</th></tr></thead><tbody>${t.map(x=>`<tr><td><a href="#" data-a="editTech" data-id="${esc(x.id)}"><b>${esc(x.nom)}</b></a><div class="small mute">${esc(x.description||"")}</div></td><td>${esc(x.categorie)}</td><td><select data-tlv="${esc(x.id)}" aria-label="Niveau" style="width:auto">${niveaux().map(g=>`<option value="${g}" ${lv(x)===g?"selected":""}>niveau ${g}</option>`).join("")}</select></td><td>${used[x.id]||0} cours</td></tr>`).join("")}</tbody></table>`};
+ <table class="stack"><thead><tr><th>Technique</th><th>Catégorie</th><th>Niveau</th><th>Travaillée</th></tr></thead><tbody>${t.map(x=>`<tr><td><a href="#" data-a="editTech" data-id="${esc(x.id)}"><b>${esc(x.nom)}</b></a>${okUrl(x.video)?' <span title="Vidéo ajoutée">🎬</span>':""}<div class="small mute">${esc(x.description||"")}</div></td><td>${esc(x.categorie)}</td><td><select data-tlv="${esc(x.id)}" aria-label="Niveau" style="width:auto">${niveaux().map(g=>`<option value="${g}" ${lv(x)===g?"selected":""}>niveau ${g}</option>`).join("")}</select></td><td>${used[x.id]||0} cours</td></tr>`).join("")}</tbody></table>`};
 
 V.materiel=()=>{
  const m=vals("materiel").sort((a,b)=>(a.categorie||"").localeCompare(b.categorie||"")||a.nom.localeCompare(b.nom));
@@ -462,8 +466,9 @@ function count(){const v=Object.values(modal.pres);$("cnt").textContent=`${v.fil
 function techM(id){const t=id?S.techniques[id]:{categorie:CATS[0],grade:1};if(!t)return;
  openM(`<form method="dialog">${head(id?esc(t.nom):"Nouvelle technique")}<div class="mb"><label>Nom<input id="t_nom" value="${esc(t.nom)}" placeholder="Ex. Siu Nim Tao, 1re section"></label>
  <div class="f2"><label>Catégorie<select id="t_cat">${CATS.map(c=>`<option ${t.categorie===c?"selected":""}>${esc(c)}</option>`).join("")}</select></label><label>Grade où elle est exigée<select id="t_gr">${niveaux().map(g=>`<option value="${g}" ${lv(t)===g?"selected":""}>${esc((GL().find(x=>x.niveau===g)?.nom||"Niveau "+g).replace(/, 1re partie$/,""))}</option>`).join("")}</select></label></div>
- <label>Description / points clés<textarea id="t_desc">${esc(t.description)}</textarea></label>
- <label>Lien vidéo privé (facultatif)<input id="t_url" type="url" value="${esc(t.video)}" placeholder="https://…"></label>
+ <label>Courte explication / points clés (visible par les élèves)<textarea id="t_desc">${esc(t.description)}</textarea></label>
+ <label>Lien vers une vidéo, Facebook par exemple (facultatif, visible par les élèves)<input id="t_url" type="url" value="${esc(t.video)}" placeholder="https://www.facebook.com/…"></label>
+ <p class="small mute" style="margin:-8px 0 0">Sur Facebook : Partager, puis Copier le lien. Si la vidéo est dans un groupe privé, seuls les membres du groupe pourront la voir.</p>
  ${t.video&&/^https:\/\//.test(t.video)?`<a href="${esc(t.video)}" target="_blank" rel="noopener">Ouvrir la vidéo</a>`:""}
  </div><div class="mf">${id?`<button type="button" data-a="delTech" data-id="${esc(id)}">Supprimer</button>`:""}<span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="p" data-a="saveTechnique" data-id="${esc(id||"")}">Enregistrer</button></div></form>`,{t:"tech",id})}
 
@@ -581,8 +586,10 @@ const A={
   const o={...(c||{titre:"Cours collectif",duree:dur}),date,techniques:u,programmes:prog,themes:th,presences:pres};o.statut=Object.keys(pres).length&&date<=today()?"fait":"prévu";if(c)o.id=c.id;
   await save("cours",o);toast("Programme enregistré dans "+Object.keys(prog).length+" fiche(s)");P.sel=[];P.per=null;P.mode="";P.grp=[];render()},
  newTech:()=>techM(null),editTech:d=>techM(d.id),
- async saveTechnique(d){if(!fv("t_nom")){toast("Indiquez un nom");return}const u=fv("t_url");await save("techniques",{...(d.id?S.techniques[d.id]:{}),...(d.id?{id:d.id}:{}),nom:fv("t_nom"),categorie:fv("t_cat"),grade:Number(fv("t_gr")),description:fv("t_desc"),video:/^https:\/\//.test(u)?u:""});closeM();toast("Technique enregistrée")},
+ async saveTechnique(d){if(!fv("t_nom")){toast("Indiquez un nom");return}const u=fv("t_url");if(u&&!okUrl(u)){toast("Le lien doit commencer par https://");return}await save("techniques",{...(d.id?S.techniques[d.id]:{}),...(d.id?{id:d.id}:{}),nom:fv("t_nom"),categorie:fv("t_cat"),grade:Number(fv("t_gr")),description:fv("t_desc"),video:u});closeM();toast("Technique enregistrée")},
  async delTech(d){if(await confirmM("Supprimer cette technique du programme ?")){await del("techniques",d.id);closeM()}},
+ async progVis(d){if(!S.config.club&&!loaded.has("config")){toast("Réglages pas encore chargés, réessayez dans un instant");return}
+  await save("config",{...(S.config.club||{}),id:"club",programmeVisible:!!d.v});toast(d.v?"Les élèves voient le programme":"Programme caché aux élèves")},
  newGrade:()=>gradeM(null),editGrade:d=>gradeM(Number(d.id)),
  async saveGrade(d){const l=GL(),neu=d.id==="",id=neu?newGid(l):Number(d.id),nm=fv("r_nom").replace(/\s+/g," "),h=Number(fv("r_h"));
   if(!nm){toast("Indiquez le nom du grade");return}if(!(h>0)){toast("Indiquez les heures");return}

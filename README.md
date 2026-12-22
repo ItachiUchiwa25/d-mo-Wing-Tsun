@@ -3,7 +3,7 @@
 Application mobile (PWA) du club, avec deux entrées :
 
 - **Entrée professeur** : fiches élèves, appel, préparation des cours, techniques, matériel, stages, rappels, statistiques et messages aux élèves.
-- **Entrée élève** : progression vers le grade suivant (90 h, stages compris), messages de Seb, demandes à Seb, inscription aux stages, coordonnées.
+- **Entrée élève** : progression vers le grade suivant (90 h, stages compris), techniques du prochain grade et à revoir à la maison (avec vidéo), parcours (grades et stages), messages de Seb, demandes à Seb, inscription aux stages, coordonnées.
 
 Elle s'installe sur le téléphone depuis le navigateur (« Ajouter à l'écran d'accueil »), marche sans internet (les données se synchronisent toutes seules au retour du réseau) et envoie des notifications.
 
