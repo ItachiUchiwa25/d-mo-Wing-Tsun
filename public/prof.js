@@ -474,7 +474,7 @@ function gradeM(id){const l=GL(),neu=id===null,g=neu?{nom:"",h:90}:trouve(l,id);
  openM(`<form method="dialog">${head(neu?"Nouveau grade":esc(g.nom))}<div class="mb"><label>Nom du grade<input id="r_nom" value="${esc(g.nom)}" placeholder="Ex. 13e grade élève, 1re partie"></label>
  <div class="f2"><label>Heures à faire avant le passage suivant<input id="r_h" type="number" min="1" step="0.5" value="${g.h}"></label>
  ${id===0?"":`<label>Placé juste après<select id="r_ap">${l.filter(x=>x!==g).map(x=>`<option value="${x.id}" ${x.id===av?"selected":""}>${esc(x.nom)}</option>`).join("")}</select></label>`}</div>
- ${neu||id===0||partie.test(g.nom)?"":`<div><button type="button" data-a="splitGrade" data-id="${id}">Diviser en 1re et 2e partie</button><p class="small mute" style="margin:6px 0 0">Les élèves qui ont déjà ce grade seront notés à la 2e partie.</p></div>`}
+ ${neu||id===0||partie.test(g.nom)?"":`<div><button type="button" data-a="splitGrade" data-id="${id}">Diviser en 1re et 2e partie</button><p class="small mute" style="margin:6px 0 0">Les élèves qui ont déjà ce grade seront notés à la 1re partie.</p></div>`}
  </div><div class="mf">${neu||id===0?"":`<button type="button" data-a="delGrade" data-id="${id}">Supprimer</button>`}<span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="p" data-a="saveGrade" data-id="${neu?"":id}">Enregistrer</button></div></form>`,{t:"grade",id})}
 const newGid=l=>Math.max(1000,...l.map(g=>g.id))+1;
 async function saveGrades(l){if(!S.config.club&&!loaded.has("config")){toast("Réglages pas encore chargés, réessayez dans un instant");return false}
@@ -590,7 +590,7 @@ const A={
   const g={id,nom:nm,h},r=l.filter(x=>x.id!==id);r.splice(id===0?0:r.findIndex(x=>x.id===Number(fv("r_ap")))+1,0,g);
   if(await saveGrades(r)){closeM();toast(neu?"Grade ajouté":"Grade enregistré")}},
  async splitGrade(d){const l=GL(),i=l.findIndex(x=>x.id===Number(d.id)),g=l[i];if(!g)return;
-  l.splice(i,1,{id:newGid(l),nom:g.nom+", 1re partie",h:g.h},{...g,nom:g.nom+", 2e partie"});if(await saveGrades(l)){closeM();toast("Grade divisé en 2 parties")}},
+  l.splice(i,1,{...g,nom:g.nom+", 1re partie"},{id:newGid(l),nom:g.nom+", 2e partie",h:g.h});if(await saveGrades(l)){closeM();toast("Grade divisé en 2 parties")}},
  async delGrade(d){const id=Number(d.id),n=vals("eleves").filter(e=>(Number(e.grade)||0)===id||(e.historiqueGrades||[]).some(x=>Number(x.grade)===id)).length;
   if(n){toast(`Impossible : ${n} élève${n>1?"s ont":" a"} ce grade ou l'${n>1?"ont":"a"} passé`);return}
   if(await confirmM("Supprimer ce grade de la liste ?")&&await saveGrades(GL().filter(x=>x.id!==id))){closeM();toast("Grade supprimé")}},

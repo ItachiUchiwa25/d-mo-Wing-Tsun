@@ -4,13 +4,13 @@
 const base = (n) => (!n ? "Débutant" : `${n}${n === 1 ? "er" : "e"} grade élève`);
 
 // Liste de départ, tant que le prof n'a rien changé : les 10e, 11e et 12e grades se passent en deux parties.
-// L'ancien grade 10 (déjà noté dans des fiches) correspond au 10e complet, donc à sa 2e partie. Idem pour 11 et 12.
+// On arrive toujours à un grade par sa 1re partie : l'ancien grade 10 (déjà noté dans des fiches) devient donc la 1re partie. Idem pour 11 et 12.
 function depart(heures = {}) {
   const l = [];
   for (let n = 0; n <= 12; n++) {
     const h = Number(heures[n]) || 90;
     if (n < 10) l.push({ id: n, nom: base(n), h });
-    else l.push({ id: n * 10 + 1, nom: `${base(n)}, 1re partie`, h }, { id: n, nom: `${base(n)}, 2e partie`, h });
+    else l.push({ id: n, nom: `${base(n)}, 1re partie`, h }, { id: n * 10 + 2, nom: `${base(n)}, 2e partie`, h });
   }
   return l;
 }
