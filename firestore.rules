@@ -67,6 +67,11 @@ service cloud.firestore {
       allow read: if signedIn();
       allow write: if isProf();
     }
+    // Lexique illustré : l'élève lit seulement les fiches validées par le professeur.
+    match /lexique/{id} {
+      allow read: if isProf() || (signedIn() && resource.data.statut == "valide");
+      allow write: if isProf();
+    }
     match /config/{id} {
       allow read: if signedIn();
       allow write: if isProf();

@@ -1,5 +1,6 @@
 // Espace élève : progression, messages de Seb, demandes, stages et coordonnées.
 import { listeGrades, nomGrade, suivant } from "./grades.js";
+import { lexiqueEleve } from "./lexique.js";
 export function startEleve(api, eleveId, uid) {
   const $ = (i) => document.getElementById(i);
   const { esc, toast } = api;
@@ -18,7 +19,7 @@ export function startEleve(api, eleveId, uid) {
   // Réponse en cours (id du message de Seb). Peut venir du bouton « Répondre » d'une notification.
   let repId = sessionStorage.getItem("wt-rep") || "";
   sessionStorage.removeItem("wt-rep");
-  $("nav").innerHTML = [["accueil", "Ma progression"], ["messages", "Messages"], ["stages", "Stages"], ["commandes", "Vêtements"], ["profil", "Mes coordonnées"]].map(([h, l]) => `<a href="#${h}">${l}</a>`).join("");
+  $("nav").innerHTML = [["accueil", "Ma progression"], ["messages", "Messages"], ["stages", "Stages"], ["commandes", "Vêtements"], ["lexique", "Lexique"], ["profil", "Mes coordonnées"]].map(([h, l]) => `<a href="#${h}">${l}</a>`).join("");
 
   api.watchDoc("eleves", eleveId, (d) => { me = d; render(); });
   api.watch("messages", (o) => { msgs = o; render(); }, api.query("messages", "eleveId", eleveId));
@@ -112,6 +113,8 @@ export function startEleve(api, eleveId, uid) {
     <div class="card mb">
     ${[["Inscrit depuis", fd(me.inscription)], ["Formule", { "2": "2 cours par semaine", "1": "1 cours par semaine, jour au choix", j1: "1 cours par semaine, le lundi", j2: "1 cours par semaine, le mardi", j3: "1 cours par semaine, le mercredi", j4: "1 cours par semaine, le jeudi", j5: "1 cours par semaine, le vendredi", j6: "1 cours par semaine, le samedi", j0: "1 cours par semaine, le dimanche" }[me.formule || "2"]], ["Cotisation", me.cotisationEcheance ? (me.cotisationEcheance < new Date().toISOString().slice(0, 10) ? "en retard, " : "") + "valable jusqu'au " + fd(me.cotisationEcheance) : "—"], ["Paiement", { mois: "par mois", trimestre: "par trimestre", annee: "par année" }[me.paiement] || "—"], ["Assurance", me.assurance ? "jusqu'au " + fd(me.assurance) : "—"]].map(([k, v]) => `<p style="margin:0"><span class="small mute">${k}</span><br>${esc(v || "—")}</p>`).join("")}
     <p class="small mute">Grade, heures, cotisation et assurance sont gérés par Seb.</p></div>`;
+
+  V.lexique = lexiqueEleve(api, () => render());
 
   function render() {
     // Ne pas effacer ce que l'élève est en train de taper : on redessine quand il quitte le champ.
