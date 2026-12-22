@@ -70,7 +70,7 @@ Chaque matin à 9h (heure belge), la fonction `rappelsQuotidiens` envoie à l'é
 
 Seb peut couper les rappels d'un stage dans sa fiche.
 
-Les jours de cours, les élèves attendus (selon leur formule) qui n'ont pas encore répondu reçoivent aussi « Tu viens au cours aujourd'hui ? » avec les boutons **Je viens** / **Je ne viens pas**. Rien n'est envoyé si Seb a touché « Pas de cours ce jour-là ? » sur son Accueil.
+Les jours de cours, les élèves attendus (selon leur formule) qui n'ont pas encore répondu reçoivent aussi « Tu viens au cours aujourd'hui ? » avec les boutons **Je viens** / **Je ne viens pas**. Rien n'est envoyé si Seb a bloqué la date (« Pas de cours ce jour-là ? » sur son Accueil, ou « Bloquer des dates » dans Cours & appel). Un cours en plus ajouté dans Cours & appel est annoncé comme les autres, sauf aux élèves qui ont un jour fixe.
 
 ## Règles du club intégrées
 - 90 h de cours et de stage pour passer au grade suivant (modifiable dans Réglages).

@@ -1,6 +1,6 @@
 // Espace élève : progression, messages de Seb, demandes, stages et coordonnées.
 import { listeGrades, nomGrade, suivant } from "./grades.js";
-import { prochainCours, reponse } from "./presence.js";
+import { prochainCours, reponse, jourPrevu, enPlus } from "./presence.js";
 export function startEleve(api, eleveId, uid) {
   const $ = (i) => document.getElementById(i);
   const { esc, toast } = api;
@@ -43,9 +43,13 @@ export function startEleve(api, eleveId, uid) {
   const carteCours = () => {
     const d = cours();
     if (!d) return "";
-    const r = reponse(me, d), off = (cfg.annules || []).filter((x) => x >= today() && x < d).sort();
+    const r = reponse(me, d), dans30 = iso(new Date(Date.now() + 30 * 864e5));
+    // Jours bloqués par Seb qui concernent cet élève : tous ceux d'ici au prochain cours, et le mois à venir.
+    const off = (cfg.annules || []).filter((x) => x >= today() && (x < d || x <= dans30) && jourPrevu(cfg, x, me.formule || "2")).sort();
+    const h = (t) => String(t || "").replace(":", "h"), plus = enPlus(cfg, d) ? cfg.ajouts[d] : null;
     return `<section class="card" style="margin-bottom:14px"><h3>Prochain cours : ${esc(fds(d))}${d === today() ? " (aujourd'hui)" : ""}</h3>
-      ${off.length ? `<p class="small warn" style="margin:6px 0 0"><b>Pas de cours ${off.map((x) => esc(fds(x))).join(", ")}.</b></p>` : ""}
+      ${plus ? `<p class="small" style="margin:6px 0 0"><b>Cours en plus, de ${esc(h(plus.de))} à ${esc(h(plus.a))}.</b></p>` : ""}
+      ${off.length ? `<p class="small warn" style="margin:6px 0 0"><b>Pas de cours ${off.map((x) => esc(fds(x)) + (cfg.raisons?.[x] ? ` (${esc(cfg.raisons[x].toLowerCase())})` : "")).join(", ")}.</b></p>` : ""}
       <div class="vbtns"><button type="button" data-vient="1" data-d="${d}" class="${r === true ? "oui" : ""}" aria-pressed="${r === true}">✓ Je viens</button><button type="button" data-vient="0" data-d="${d}" class="${r === false ? "non" : ""}" aria-pressed="${r === false}">✗ Je ne viens pas</button></div>
       <p class="small mute" style="margin:0">${r === null ? "Touche ta réponse, Seb la voit tout de suite." : "C'est noté, Seb le voit. Tu peux encore changer d'avis."}</p></section>`;
   };

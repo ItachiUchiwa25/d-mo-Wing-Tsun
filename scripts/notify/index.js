@@ -49,7 +49,8 @@ function jeton(id, date) {
 // Élèves à qui demander « Tu viens ? » aujourd'hui.
 async function aDemander(t, cfg, eleves) {
   const jour = new Date(t + "T12:00Z").getUTCDay(), jours = cfg.jours?.length ? cfg.jours : [1, 4];
-  if (!jours.includes(jour) || (cfg.annules || []).includes(t)) return [];
+  // Jour habituel ou cours en plus ajouté par Seb (config/club.ajouts), sauf date bloquée.
+  if (!(jours.includes(jour) || cfg.ajouts?.[t]) || (cfg.annules || []).includes(t)) return [];
   // « 1 cours, jour au choix » : on demande à chaque cours, sauf s'il est déjà venu cette semaine.
   const lundi = J(-((jour + 6) % 7)), venus = new Set();
   (await db.collection("cours").where("date", ">=", lundi).where("date", "<", t).get()).forEach((c) => Object.entries(c.data().presences || {}).forEach(([id, s]) => s === "P" && venus.add(id)));
