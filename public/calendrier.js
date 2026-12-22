@@ -1,6 +1,6 @@
 // Page « Cours & appel » du professeur : une semaine à la fois, du lundi au samedi (le dimanche s'ajoute s'il s'y passe quelque chose).
 // Les stages viennent de l'onglet Stages. Les dates bloquées et les cours en plus sont dans config/club (voir presence.js).
-import { jourPrevu, estBloque, enPlus, prochainCours } from "./presence.js";
+import { jourPrevu, estBloque, enPlus, relances, PAUSE_MIN } from "./jours.mjs";
 
 const JOURS = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -89,6 +89,20 @@ export function calendrier(p) {
   const pied = (ok, a, d = "") => `<div class="mf"><button type="button" data-a="close">Annuler</button><button type="button" class="p" data-a="${a}" data-d="${d}">${ok}</button></div>`;
   const fen = (titre, corps, bas) => openM(`<form method="dialog">${head(titre)}<div class="mb">${corps}</div>${bas}</form>`, { t: "cal" });
 
+  // Dates choisies dans la fenêtre « Bloquer des dates », dans l'ordre
+  const periode = () => { let du = fv("kb_du"), au = fv("kb_au"); if (au < du) [du, au] = [au, du]; const l = []; if (du) for (let x = du; x <= au && l.length <= 100; x = addDays(x, 1)) l.push(x); return l; };
+  // Longue pause : dire à Seb quel lundi les élèves seront relancés (envoi : scripts/notify)
+  const relance = (l) => {
+    if (!l.length || l.length > 100) return null;
+    const tout = new Set([...(cfg().annules || []), ...l]);
+    let a = l[0], z = l[l.length - 1], n = l.length;
+    while (tout.has(addDays(a, -1))) { a = addDays(a, -1); n++; } // jours déjà bloqués juste avant ou après
+    while (tout.has(addDays(z, 1))) { z = addDays(z, 1); n++; }
+    return n < PAUSE_MIN ? null : relances([...tout]).filter((x) => x > z).sort()[0];
+  };
+  const majRelance = () => { const z = document.getElementById("kb_rel"); if (!z) return; const r = relance(periode()); z.hidden = !r; z.textContent = r ? `Le ${fds(r)} au matin, tous les élèves recevront une notification : les cours reprennent.` : ""; };
+  document.addEventListener("change", (ev) => { if (/^kb_(du|au)$/.test(ev.target.id)) majRelance(); });
+
   const actions = {
     calSem: (d) => { sem = Number(d.n) ? addDays(sem, Number(d.n)) : wk(today()); render(); },
     calJour(d) {
@@ -132,15 +146,13 @@ export function calendrier(p) {
       raison = RAISONS[0];
       fen("Bloquer des dates", `<div class="f2"><label>Du<input id="kb_du" type="date" value="${def}"></label><label>Au<input id="kb_au" type="date" value="${def}"></label></div>
         <div class="chips">${RAISONS.map((r) => `<button type="button" class="chip ${r === raison ? "on" : ""}" data-a="calRaison" data-r="${r}">${r}</button>`).join("")}</div>
-        <p class="small mute" style="margin:0">Pas de cours ces jours-là : les élèves le voient dans leur appli et ne reçoivent pas de rappel. Les stages ne sont pas touchés.</p>`, pied("Bloquer", "calBlocOk"));
+        <p class="small mute" style="margin:0">Pas de cours ces jours-là : les élèves le voient dans leur appli et ne reçoivent pas de rappel. Les stages ne sont pas touchés.</p><p class="note small" id="kb_rel" style="margin:0" hidden></p>`, pied("Bloquer", "calBlocOk"));
+      majRelance();
     },
     calRaison: (d, b) => { raison = d.r; b.parentElement.querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === b)); },
     async calBlocOk() {
-      let du = fv("kb_du"), au = fv("kb_au");
-      if (!du || !au) return toast("Indiquez les deux dates");
-      if (au < du) [du, au] = [au, du];
-      const l = [];
-      for (let x = du; x <= au && l.length <= 100; x = addDays(x, 1)) l.push(x);
+      if (!fv("kb_du") || !fv("kb_au")) return toast("Indiquez les deux dates");
+      const l = periode(), du = l[0], au = l[l.length - 1];
       if (l.length > 100) return toast("Maximum 100 jours à la fois");
       if (!await saveCfg({ annules: [...new Set([...(cfg().annules || []), ...l])].sort(), raisons: { ...(cfg().raisons || {}), ...Object.fromEntries(l.map((x) => [x, raison])) } })) return;
       sem = wk(du); closeM(); render(); toast(du === au ? `${fds(du)} est bloqué` : `Bloqué du ${fds(du)} au ${fds(au)}`);

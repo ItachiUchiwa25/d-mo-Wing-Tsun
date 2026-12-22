@@ -2,6 +2,7 @@
 // 1. Envoie une notification pour chaque nouveau message (de Seb, d'un rappel, ou d'un élève vers les profs).
 // 2. Une fois par jour, à partir de 9h (heure de Bruxelles) : crée les rappels d'assurance, de cotisation et de stage.
 // 3. Le même matin, un jour de cours : demande « Tu viens ? » aux élèves attendus selon leur formule et qui n'ont pas encore répondu.
+// 4. Le premier lundi après une longue pause (7 jours bloqués ou plus) : annonce la reprise à tous les élèves, à la place de « Tu viens ? ».
 // Le dépôt est public : ce script n'écrit JAMAIS de nom, de texte de message ou d'e-mail dans les journaux, seulement des nombres.
 const { createHmac } = require("crypto");
 const { readFileSync } = require("fs");
@@ -21,6 +22,8 @@ function brussels(offsetDays = 0) {
 const J = (n) => brussels(n).date;
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 const fd = (s) => { const [y, m, d] = s.split("-").map(Number); return `${d} ${MOIS[m - 1]} ${y}`; };
+
+const jourTxt = (s) => new Intl.DateTimeFormat("fr-BE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(s + "T12:00Z"));
 
 async function tokensFor(q) {
   const out = [];
@@ -87,8 +90,14 @@ async function rappels() {
     if (s.date === J(7)) eleves.forEach((e) => msg(e.id, "Stage dans 7 jours", ins.includes(e.id) ? `Rappel : ${s.titre} le ${fd(s.date)} · ${s.heure || ""}. À bientôt !${waze}` : `Dernière ligne droite pour t'inscrire à ${s.titre} (${fd(s.date)}).${waze}`));
     if (s.date === J(1)) eleves.filter((e) => ins.includes(e.id)).forEach((e) => msg(e.id, "Stage demain", `${s.titre} demain · ${s.heure || ""}. Pense à ta tenue et à ta gourde.${waze}`));
   }
+  const { relances, coursDepuis } = await import("../../public/jours.mjs");
+  const reprise = relances(cfg.annules).includes(t);
+  if (reprise) for (const e of eleves.filter((x) => !x.inscription || x.inscription <= t)) {
+    const d = coursDepuis(cfg, t, e.formule || "2");
+    msg(e.id, "Les cours reprennent !", `Bonjour ${e.prenom || ""}, la pause est finie.${d ? ` Ton prochain cours : ${d === t ? "aujourd'hui" : jourTxt(d)}.` : ""} Dis à Seb si tu viens dans l'appli.`);
+  }
   batch.set(cfgRef, { dernierRappel: t }, { merge: true });
-  const demandes = brussels().hour < 20 ? await aDemander(t, cfg, eleves) : [];
+  const demandes = !reprise && brussels().hour < 20 ? await aDemander(t, cfg, eleves) : [];
   await batch.commit();
   for (const e of demandes) {
     const j = jeton(e.id, t);

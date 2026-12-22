@@ -1,6 +1,7 @@
 // Espace professeur : porté du prototype. Les données passent par Firestore (api), qui garde les modifications hors ligne et synchronise tout seul.
 import { listeGrades, trouve, nomGrade, suivant } from "./grades.js";
-import { prochainCours, reponse, jourPrevu, estBloque, enPlus } from "./presence.js";
+import { prochainCours, reponse } from "./presence.js";
+import { jourPrevu, estBloque, enPlus } from "./jours.mjs";
 import { calendrier } from "./calendrier.js";
 export function startProf(api){
 
@@ -150,7 +151,7 @@ function techSeen(days){const from=addDays(today(),-days),cs=coursFaits().filter
  const all=vals("techniques").map(t=>[t,k[t.id]||0]);return{n:cs.length,used:cs.some(c=>(c.techniques||[]).length||c.programmes),
   plus:all.filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,5),moins:all.sort((a,b)=>a[1]-b[1]||lv(a[0])-lv(b[0])).slice(0,5)}}
 V.accueil=()=>{
- const el=actifs(),nc=nextCourse(),oui=el.filter(e=>reponse(e,nc)===true),non=el.filter(e=>reponse(e,nc)===false),att=el.filter(e=>reponse(e,nc)===null&&attendu(e,nc)>0),annu=(cfg().annules||[]).filter(d=>d>=today()&&jourPrevu(cfg(),d)).sort().slice(0,6);
+ const el=actifs(),nc=nextCourse(),oui=el.filter(e=>reponse(e,nc)===true),non=el.filter(e=>reponse(e,nc)===false),att=el.filter(e=>reponse(e,nc)===null&&attendu(e,nc)>0),annu=(cfg().annules||[]).filter(d=>d>=today()&&jourPrevu(cfg(),d)).sort().slice(0,3);
  const stg=vals("stages").filter(s=>s.date>=today()).sort((a,b)=>a.date<b.date?-1:1)[0],ins=stg?(stg.inscrits||[]).map(id=>S.eleves[id]).filter(Boolean):[];
  const st=el.map(e=>[e,stat(e,hp)]).sort((a,b)=>(a[1].ass??101)-(b[1].ass??101));
  const ts=techSeen(hp),nd=dues().length,lbl=hp===30?"1 mois":"3 mois";
