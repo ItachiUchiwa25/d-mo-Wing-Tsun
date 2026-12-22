@@ -14,7 +14,7 @@ export function calendrier(p) {
   const heure = (d) => { const a = cfg().ajouts?.[d]; return a ? `${h(a.de)} – ${h(a.a)}` : (cfg().horaire || "").match(/\d{1,2}h\d{0,2}\s*[–-]\s*\d{1,2}h\d{0,2}/)?.[0] || ""; };
   // Durée en minutes d'un cours en plus, sinon la durée habituelle : elle sert au calcul des heures vers le grade.
   const duree = (d) => { const a = cfg().ajouts?.[d], m = (t) => { const [x, y] = t.split(":").map(Number); return x * 60 + y; }; return a ? m(a.a) - m(a.de) : Number(cfg().duree) || 120; };
-  const listeThemes = (c) => Object.entries(c?.themes || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const listeThemes = (c) => Object.entries(c?.themes || {}).filter(([, v]) => v > 0).map(([k, v]) => [p.cnom(k), v]).sort((a, b) => b[1] - a[1]);
   const qui = (c, s) => Object.entries(c.presences || {}).filter(([, x]) => x === s).map(([id]) => S.eleves[id]).filter(Boolean).map(nom).sort((a, b) => a.localeCompare(b));
   const faits = () => vals("cours").filter((c) => c.statut === "fait").sort((a, b) => (a.date < b.date ? -1 : 1));
   const dernierAvant = (d) => faits().filter((c) => c.date < d).pop();
