@@ -111,6 +111,25 @@ async function traiter(env) {
   return stats;
 }
 
+// Réponse « Je viens / Je ne viens pas » depuis la notification du matin, sans connexion.
+// Le jeton (élève.date.signature) est signé par scripts/notify avec la même clé : il permet seulement de répondre pour cet élève et ce cours.
+async function presence(env, brut) {
+  let q;
+  try { q = JSON.parse(brut); } catch { return 400; }
+  const p = /^([A-Za-z0-9_-]{1,64})\.(\d{4}-\d{2}-\d{2})\.([A-Za-z0-9_-]{43})$/.exec(q?.jeton || "");
+  if (!p || typeof q.vient !== "boolean") return 400;
+  const [, id, date, sig] = p, enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode(JSON.parse(env.SA).private_key), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+  const octets = Uint8Array.from(atob(sig.replace(/-/g, "+").replace(/_/g, "/") + "="), (c) => c.charCodeAt(0));
+  if (!await crypto.subtle.verify("HMAC", key, octets, enc.encode(`presence|${id}|${date}`))) return 403;
+  if (date < new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Brussels" }).format(new Date())) return 410;
+  const r = await g(env, `/eleves/${id}?updateMask.fieldPaths=reponse&currentDocument.exists=true`, {
+    method: "PATCH",
+    body: JSON.stringify({ fields: { reponse: { mapValue: { fields: { date: { stringValue: date }, vient: { booleanValue: q.vient }, maj: { stringValue: new Date().toISOString() } } } } } }),
+  });
+  return r.ok ? 200 : 502;
+}
+
 export default {
   async fetch(req, env, ctx) {
     const cors = { "access-control-allow-origin": env.ORIGINE, "access-control-allow-methods": "POST", "access-control-max-age": "86400" };
@@ -121,6 +140,10 @@ export default {
       catch (e) { return Response.json({ ok: false, erreur: e.message }, { status: 500 }); }
     }
     if (req.method !== "POST") return new Response("ok", { headers: cors });
+    if (new URL(req.url).pathname === "/presence") {
+      const s = await presence(env, (await req.text()).slice(0, 500)).catch((e) => { console.error("Erreur :", e.message); return 500; });
+      return new Response(null, { status: s, headers: cors });
+    }
     // Petit délai : laisse le temps au message d'arriver dans la base.
     ctx.waitUntil(new Promise((r) => setTimeout(r, 1500)).then(() => traiter(env)).catch((e) => console.error("Erreur :", e.message)));
     return new Response(null, { status: 202, headers: cors });

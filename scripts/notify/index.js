@@ -1,7 +1,10 @@
 // Notifications sans forfait Blaze : lancé par GitHub Actions toutes les 10 minutes (voir .github/workflows/notifications.yml).
 // 1. Envoie une notification pour chaque nouveau message (de Seb, d'un rappel, ou d'un élève vers les profs).
 // 2. Une fois par jour, à partir de 9h (heure de Bruxelles) : crée les rappels d'assurance, de cotisation et de stage.
+// 3. Le même matin, un jour de cours : demande « Tu viens ? » aux élèves attendus selon leur formule et qui n'ont pas encore répondu.
 // Le dépôt est public : ce script n'écrit JAMAIS de nom, de texte de message ou d'e-mail dans les journaux, seulement des nombres.
+const { createHmac } = require("crypto");
+const { readFileSync } = require("fs");
 const { initializeApp, applicationDefault } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
@@ -25,9 +28,9 @@ async function tokensFor(q) {
   return out;
 }
 let sent = 0, failed = 0;
-async function push(list, title, body, url, id = "") {
+async function push(list, title, body, url, id = "", extra = {}, ttl = "86400") {
   if (!list.length) return;
-  const res = await getMessaging().sendEach(list.map(({ t }) => ({ token: t, data: { title, body, url, id, tag: `wt-${Date.now()}` }, webpush: { headers: { Urgency: "high", TTL: "86400" } } })));
+  const res = await getMessaging().sendEach(list.map(({ t }) => ({ token: t, data: { title, body, url, id, tag: `wt-${Date.now()}`, ...extra }, webpush: { headers: { Urgency: "high", TTL: ttl } } })));
   sent += res.successCount; failed += res.failureCount;
   // Retire les jetons qui ne marchent plus (appli désinstallée, notifications coupées).
   await Promise.all(res.responses.map((r, i) => {
@@ -35,6 +38,26 @@ async function push(list, title, body, url, id = "") {
     return code.includes("registration-token-not-registered") || code.includes("invalid-argument")
       ? list[i].ref.update({ fcmTokens: FieldValue.arrayRemove(list[i].t) }) : null;
   }));
+}
+
+// Lien de réponse sans connexion, vérifié par notif-worker avec la même clé.
+let cle = null;
+function jeton(id, date) {
+  cle ??= JSON.parse(readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS, "utf8")).private_key;
+  return `${id}.${date}.${createHmac("sha256", cle).update(`presence|${id}|${date}`).digest("base64url")}`;
+}
+// Élèves à qui demander « Tu viens ? » aujourd'hui.
+async function aDemander(t, cfg, eleves) {
+  const jour = new Date(t + "T12:00Z").getUTCDay(), jours = cfg.jours?.length ? cfg.jours : [1, 4];
+  if (!jours.includes(jour) || (cfg.annules || []).includes(t)) return [];
+  // « 1 cours, jour au choix » : on demande à chaque cours, sauf s'il est déjà venu cette semaine.
+  const lundi = J(-((jour + 6) % 7)), venus = new Set();
+  (await db.collection("cours").where("date", ">=", lundi).where("date", "<", t).get()).forEach((c) => Object.entries(c.data().presences || {}).forEach(([id, s]) => s === "P" && venus.add(id)));
+  return eleves.filter((e) => {
+    const f = e.formule || "2";
+    if ((e.inscription && e.inscription > t) || e.reponse?.date === t) return false;
+    return f === "2" || (f[0] === "j" ? Number(f.slice(1)) === jour : !venus.has(e.id));
+  });
 }
 
 async function rappels() {
@@ -64,8 +87,14 @@ async function rappels() {
     if (s.date === J(1)) eleves.filter((e) => ins.includes(e.id)).forEach((e) => msg(e.id, "Stage demain", `${s.titre} demain · ${s.heure || ""}. Pense à ta tenue et à ta gourde.${waze}`));
   }
   batch.set(cfgRef, { dernierRappel: t }, { merge: true });
+  const demandes = brussels().hour < 20 ? await aDemander(t, cfg, eleves) : [];
   await batch.commit();
-  return n;
+  for (const e of demandes) {
+    const j = jeton(e.id, t);
+    // Pas de message enregistré : la question est déjà dans l'appli, inutile de remplir l'onglet Messages à chaque cours.
+    await push(await tokensFor(db.collection("users").where("eleveId", "==", e.id)), "Tu viens au cours aujourd'hui ?", `Bonjour ${e.prenom || ""}, dis à Seb si tu viens.`, `/presence.html#${j}`, "", { jeton: j, tag: "wt-cours" }, "39600");
+  }
+  return n + demandes.length;
 }
 
 const titreEleve = (type, p) => type === "Réponse" ? `Réponse de ${p}` : type === "Coordonnées modifiées" ? `${p} a modifié ses coordonnées` : type === "Commande" ? `Commande de vêtement : ${p}` : type === "Commande annulée" ? `${p} a annulé une commande` : `Demande de ${p}`;

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tu viens au cours ?</title>
+<meta name="theme-color" content="#7f2f33">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/icons/logo-192.png">
+<link rel="stylesheet" href="/styles.css">
+<style>
+main{max-width:420px;padding-top:8vh;text-align:center}
+.logo{width:88px;height:88px;margin-bottom:14px}
+</style>
+<script src="/firebase-config.js"></script>
+</head>
+<body>
+<main>
+<!-- Ouverte par la notification du matin : l'élève répond sans se reconnecter. Le lien ne permet que de répondre pour lui, pour ce cours. -->
+<img class="logo" src="/icons/logo-rond.png" alt="">
+<h2 id="t">Tu viens au cours ?</h2>
+<p id="d" class="mute"></p>
+<div class="vbtns" id="b"><button type="button" data-v="1">✓ Je viens</button><button type="button" data-v="0">✗ Je ne viens pas</button></div>
+<p id="m" role="status"></p>
+<p><a href="/">Ouvrir l'appli</a></p>
+</main>
+<script>
+const jeton = location.hash.slice(1), date = jeton.split(".")[1] || "", $ = (i) => document.getElementById(i);
+const d = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(date + "T12:00") : null;
+if (d) $("d").textContent = "Cours du " + d.toLocaleDateString("fr-BE", { weekday: "long", day: "numeric", month: "long" });
+else { $("b").hidden = true; $("m").textContent = "Ce lien n'est pas complet. Ouvre l'appli pour répondre."; }
+$("b").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button");
+  if (!b) return;
+  const vient = b.dataset.v === "1", all = [...$("b").children];
+  all.forEach((x) => (x.disabled = true));
+  $("m").textContent = "Envoi…";
+  try {
+    const r = await fetch(self.NOTIF_URL + "/presence", { method: "POST", body: JSON.stringify({ jeton, vient }) });
+    if (r.ok) {
+      all.forEach((x) => x.classList.toggle(x.dataset.v === "1" ? "oui" : "non", x === b));
+      $("m").textContent = vient ? "C'est noté, à tout à l'heure ! Seb le voit dans l'appli." : "C'est noté. Seb le voit dans l'appli, à bientôt !";
+    } else $("m").textContent = r.status === 410 ? "Ce cours est déjà passé." : "Ça n'a pas marché. Ouvre l'appli pour répondre.";
+  } catch { $("m").textContent = "Pas de connexion internet. Réessaie dans un instant."; }
+  all.forEach((x) => (x.disabled = false));
+});
+</script>
+</body>
+</html>

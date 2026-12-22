@@ -1,5 +1,6 @@
 // Espace professeur : porté du prototype. Les données passent par Firestore (api), qui garde les modifications hors ligne et synchronise tout seul.
 import { listeGrades, trouve, nomGrade, suivant } from "./grades.js";
+import { prochainCours, reponse } from "./presence.js";
 export function startProf(api){
 
 const CATS=["Formes","Chi Sao","Mouvements de bras","Déplacements","Défenses","Sparring","Jambes et armes"];
@@ -111,23 +112,25 @@ const fLabel=e=>{const f=e.formule||"2";return f==="2"?"2 cours / sem.":f==="1"?
 function attendu(e,date){const f=e.formule||"2";if(e.inscription&&e.inscription>date)return 0;
  if(f==="2")return 1;if(f[0]==="j")return dow(date)===Number(f.slice(1))?1:0;
  const w=wk(date);return vals("cours").some(c=>c.date!==date&&c.date<date&&wk(c.date)===w&&c.presences?.[e.id]==="P")?0:0.5}
-function nextCourse(){const c=cfg(),d=new Date();const nowH=d.getHours();for(let i=0;i<8;i++){const x=new Date(d);x.setDate(d.getDate()+i);if(c.jours.includes(x.getDay())&&!(i===0&&nowH>=22))return iso(x)}return today()}
+const nextCourse=()=>prochainCours(cfg())||today();
+/* À montrer dans la liste d'appel : attendu selon sa formule, ou a répondu « je viens » */
+const vientPeut=(e,date)=>attendu(e,date)>0||reponse(e,date)===true;
 
 /* ---------- Rendu ---------- */
 const V={};
 /* ---------- Appel rapide (téléphone) ---------- */
 let Q=null;
 function qInit(date){const c=cfg(),t=today();let sv=null;try{sv=JSON.parse(localStorage.getItem("wt-appel")||"null")}catch{}if(sv&&sv.date<addDays(t,-1))sv=null;
- if(!date&&sv?.date)date=sv.date;date=date||(c.jours.includes(dow(t))?t:nextCourse());const x=vals("cours").find(k=>k.date===date);
+ if(!date&&sv?.date)date=sv.date;date=date||(c.jours.includes(dow(t))&&!(c.annules||[]).includes(t)?t:nextCourse());const x=vals("cours").find(k=>k.date===date);
  Q={date,pres:{...(x?.presences||{}),...(sv?.date===date?sv.pres:{})},id:x?.id||null}}
 /* l'appel en cours est gardé sur le téléphone tant qu'il n'est pas enregistré (coupure, déconnexion automatique) */
 const qKeep=()=>{if(Q)localStorage.setItem("wt-appel",JSON.stringify({date:Q.date,pres:Q.pres}))};
 V.appel=()=>{if(!Q)qInit();
- const all=actifs().filter(e=>!e.inscription||e.inscription<=Q.date||Q.pres[e.id]),att=all.filter(e=>attendu(e,Q.date)>0),oth=all.filter(e=>!attendu(e,Q.date));
+ const all=actifs().filter(e=>!e.inscription||e.inscription<=Q.date||Q.pres[e.id]),att=all.filter(e=>vientPeut(e,Q.date)),oth=all.filter(e=>!vientPeut(e,Q.date));
  const v=Object.values(Q.pres),np=v.filter(x=>x==="P").length;
- const row=e=>{const st=Q.pres[e.id];return `<div class="qrow ${st||""}" data-a="qtap" data-id="${esc(e.id)}"><span class="qchk">${st==="P"?"✓":st||""}</span><span class="qn"><b>${esc(nom(e))}</b><span class="small mute">${gname(e.grade||0)}${attendu(e,Q.date)===0.5?" · 1 cours au choix":""}</span></span><button type="button" class="qb E ${st==="E"?"on":""}" data-a="qset" data-id="${esc(e.id)}" data-s="E" aria-label="Excusé">E</button><button type="button" class="qb A ${st==="A"?"on":""}" data-a="qset" data-id="${esc(e.id)}" data-s="A" aria-label="Absent">A</button></div>`};
+ const row=e=>{const st=Q.pres[e.id];return `<div class="qrow ${st||""}" data-a="qtap" data-id="${esc(e.id)}"><span class="qchk">${st==="P"?"✓":st||""}</span><span class="qn"><b>${esc(nom(e))}</b><span class="small mute">${gname(e.grade||0)}${attendu(e,Q.date)===0.5?" · 1 cours au choix":""}${{true:' · <b class="ok">a dit : je viens</b>',false:' · <b class="warn">a dit : je ne viens pas</b>'}[reponse(e,Q.date)]||""}</span></span><button type="button" class="qb E ${st==="E"?"on":""}" data-a="qset" data-id="${esc(e.id)}" data-s="E" aria-label="Excusé">E</button><button type="button" class="qb A ${st==="A"?"on":""}" data-a="qset" data-id="${esc(e.id)}" data-s="A" aria-label="Absent">A</button></div>`};
  return `<div class="qhead"><h2 style="margin:0">Appel</h2><input id="q_date" type="date" value="${esc(Q.date)}" aria-label="Date du cours"></div>
- <p class="small mute" style="margin:6px 0 10px">Touchez un nom : présent. E = excusé, A = absent. ${att.length} attendu${att.length>1?"s":""} ce ${JN[dow(Q.date)]}.</p>
+ <p class="small mute" style="margin:6px 0 10px">Touchez un nom : présent. E = excusé, A = absent. Ceux qui ont prévenu qu'ils ne viennent pas sont notés excusés à l'enregistrement. ${att.length} attendu${att.length>1?"s":""} ce ${JN[dow(Q.date)]}.</p>
  <div class="qlist">${att.map(row).join("")||'<p class="empty">Aucun élève attendu ce jour.</p>'}</div>
  ${oth.length?`<details class="qoth" ${oth.some(e=>Q.pres[e.id])?"open":""}><summary>+ Autres élèves (${oth.length})</summary><div class="qlist">${oth.map(row).join("")}</div></details>`:""}
  <div class="qbar"><button type="button" data-a="qall">Tous présents</button><span class="qcnt"><b>${np}</b> présent${np>1?"s":""}</span><button type="button" class="p" data-a="qsave">Enregistrer</button></div>`};
@@ -145,16 +148,21 @@ function techSeen(days){const from=addDays(today(),-days),cs=coursFaits().filter
  const all=vals("techniques").map(t=>[t,k[t.id]||0]);return{n:cs.length,used:cs.some(c=>(c.techniques||[]).length||c.programmes),
   plus:all.filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,5),moins:all.sort((a,b)=>a[1]-b[1]||lv(a[0])-lv(b[0])).slice(0,5)}}
 V.accueil=()=>{
- const el=actifs(),nc=nextCourse(),sur=el.filter(e=>attendu(e,nc)===1),may=el.filter(e=>attendu(e,nc)===0.5);
+ const el=actifs(),nc=nextCourse(),oui=el.filter(e=>reponse(e,nc)===true),non=el.filter(e=>reponse(e,nc)===false),att=el.filter(e=>reponse(e,nc)===null&&attendu(e,nc)>0),annu=(cfg().annules||[]).filter(d=>d>=today()).sort();
  const stg=vals("stages").filter(s=>s.date>=today()).sort((a,b)=>a.date<b.date?-1:1)[0],ins=stg?(stg.inscrits||[]).map(id=>S.eleves[id]).filter(Boolean):[];
  const st=el.map(e=>[e,stat(e,hp)]).sort((a,b)=>(a[1].ass??101)-(b[1].ass??101));
  const ts=techSeen(hp),nd=dues().length,lbl=hp===30?"1 mois":"3 mois";
- const chip=e=>`<a href="#" class="hchip" data-a="fiche" data-id="${esc(e.id)}">${esc(nom(e))}</a>`;
+ const chip=(e,k)=>`<a href="#" class="hchip ${k==="may"?k:""}" data-a="fiche" data-id="${esc(e.id)}">${esc(nom(e))}</a>`;
  const tl=(l,cls)=>l.length?`<ol class="hlist">${l.map(([t,n])=>`<li><span>${esc(t.nom)}<br><span class="small mute">${esc(t.categorie)}</span></span><b class="${cls}">${n?n+" cours":"jamais"}</b></li>`).join("")}</ol>`:'<p class="small mute">Rien sur la période.</p>';
  return `<div class="hgrid">
  <section class="card hcard"><h3>Prochain cours · ${esc(fds(nc))}</h3>
-  <p class="hbig"><b>${sur.length}</b> élève${sur.length>1?"s":""} attendu${sur.length>1?"s":""}${may.length?` <span class="small mute">+ ${may.length} peut-être</span>`:""}</p><p class="small mute" style="margin:-4px 0 12px">Selon la formule de chaque élève (1 ou 2 cours par semaine).</p>
-  <button class="p hbtn" data-a="appel">Faire l'appel</button><button class="hbtn" style="margin-top:8px" data-a="grpM">✉️ Envoyer un message aux élèves</button></section>
+  <p class="hbig"><b>${oui.length}</b> ${oui.length>1?"viennent":"vient"} <span class="small mute">· ${non.length} ne ${non.length>1?"viennent":"vient"} pas · ${att.length} sans réponse</span></p>
+  ${oui.length?`<p class="hrep ok">✓ ${oui.length>1?"Viennent":"Vient"}</p><div class="hchips">${oui.map(chip).join("")}</div>`:""}
+  ${non.length?`<p class="hrep warn">✗ Ne ${non.length>1?"viennent":"vient"} pas</p><div class="hchips">${non.map(chip).join("")}</div>`:""}
+  ${att.length?`<p class="hrep mute">Pas encore répondu</p><div class="hchips">${att.map(e=>chip(e,"may")).join("")}</div>`:""}
+  <button class="p hbtn" data-a="appel">Faire l'appel</button><button class="hbtn" style="margin-top:8px" data-a="grpM">✉️ Envoyer un message aux élèves</button>
+  <button class="x small mute" style="width:100%;margin-top:4px" data-a="annul" data-d="${nc}">Pas de cours ce jour-là ?</button>
+  ${annu.map(d=>`<p class="small" style="margin:6px 0 0">Pas de cours <b>${esc(fds(d))}</b> <button type="button" class="s" data-a="remet" data-d="${d}">Remettre</button></p>`).join("")}</section>
  <section class="card hcard"><h3>Prochain stage</h3>${stg?`<p style="margin:0"><b>${esc(stg.titre)}</b> · ${esc(fds(stg.date))}</p>
   <p class="hbig"><b>${ins.length}</b> inscrit${ins.length>1?"s":""}</p><div class="hchips">${ins.map(chip).join("")||'<span class="small mute">Personne pour l\'instant.</span>'}</div><a href="#stages" class="small">Voir le stage</a>`:'<p class="mute small">Aucun stage à venir.</p><a href="#stages" class="small">Créer un stage</a>'}</section>
  <div class="hper"><span class="small mute">Période :</span><button type="button" class="${hp===30?"on":""}" data-a="hper" data-d="30">1 mois</button><button type="button" class="${hp===91?"on":""}" data-a="hper" data-d="91">3 mois</button></div>
@@ -548,10 +556,14 @@ const A={
  apercu:d=>{sessionStorage.setItem("wt-apercu",d.id);location.hash="accueil";location.reload()},
  hper:d=>{hp=Number(d.d);render()},
  appel:()=>{qInit();if(location.hash==="#appel")render();else location.hash="appel"},
+ /* Congé, jour férié… : ni rappel ni question aux élèves pour ce jour. Les dates passées sont retirées au passage. */
+ async annul(d){if(!S.config.club&&!loaded.has("config")){toast("Réglages pas encore chargés, réessayez dans un instant");return}
+  await save("config",{...(S.config.club||{}),id:"club",annules:[...new Set([...(cfg().annules||[]).filter(x=>x>=today()),d.d])]});toast(`Pas de cours ${fds(d.d)} : les élèves le voient dans l'appli`)},
+ async remet(d){await save("config",{...(S.config.club||{}),id:"club",annules:(cfg().annules||[]).filter(x=>x!==d.d&&x>=today())});toast("Cours remis")},
  qtap:(d,b)=>{Q.pres[d.id]=Q.pres[d.id]==="P"?undefined:"P";if(!Q.pres[d.id])delete Q.pres[d.id];qKeep();render()},
  qset:(d)=>{Q.pres[d.id]=Q.pres[d.id]===d.s?undefined:d.s;if(!Q.pres[d.id])delete Q.pres[d.id];qKeep();render()},
- qall:()=>{actifs().filter(e=>attendu(e,Q.date)>0&&!Q.pres[e.id]).forEach(e=>Q.pres[e.id]="P");qKeep();render()},
- async qsave(){const att=actifs().filter(e=>(!e.inscription||e.inscription<=Q.date)&&attendu(e,Q.date)===1);const pres={...Q.pres};att.forEach(e=>{if(!pres[e.id])pres[e.id]="A"});
+ qall:()=>{actifs().filter(e=>vientPeut(e,Q.date)&&reponse(e,Q.date)!==false&&!Q.pres[e.id]).forEach(e=>Q.pres[e.id]="P");qKeep();render()},
+ async qsave(){const att=actifs().filter(e=>(!e.inscription||e.inscription<=Q.date)&&attendu(e,Q.date)===1);const pres={...Q.pres};att.forEach(e=>{if(!pres[e.id])pres[e.id]=reponse(e,Q.date)===false?"E":"A"});
   if(!Object.values(pres).some(x=>x==="P")){toast("Touchez au moins un élève présent");return}
   const c=cfg(),x=Q.id&&S.cours[Q.id]||vals("cours").find(k=>k.date===Q.date);
   const o={...(x||{titre:"Cours collectif",duree:c.duree,themes:Object.fromEntries(CATS.map(k=>[k,0])),techniques:[]}),date:Q.date,presences:pres};o.statut=Q.date<=today()?"fait":"prévu";if(x)o.id=x.id;

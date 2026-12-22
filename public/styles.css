@@ -146,3 +146,9 @@ a.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;bord
 a.btn.p{background:var(--red);color:#fff;border-color:var(--red)}
 .cmd.cmdprof{border:2px solid var(--red);background:color-mix(in srgb,var(--red) 10%,var(--card))}
 .cmd.cmdprof>.bar b{color:var(--red)}
+
+/* Je viens / Je ne viens pas */
+.vbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 6px}
+.vbtns button{min-height:54px;font-size:17px;padding:0 8px;background:var(--bg)}
+.vbtns .oui{background:var(--ok);border-color:var(--ok);color:light-dark(#fff,#10240f)}.vbtns .non{background:var(--warn);border-color:var(--warn);color:light-dark(#fff,#2a1600)}
+.hrep{margin:0 0 4px;font-weight:600;font-size:15px}

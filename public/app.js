@@ -185,7 +185,7 @@ function ouvrir() {
 }
 const notifOpts = (d) => ({
   body: d.body || "", icon: "/icons/logo-192.png", badge: "/icons/badge-96.png", tag: d.tag || undefined, vibrate: [200, 100, 200],
-  data: { url: d.url || "/", id: d.id || "" }, actions: d.id ? [{ action: "repondre", title: "Répondre" }] : [],
+  data: { url: d.url || "/", id: d.id || "", jeton: d.jeton || "" }, actions: d.jeton ? [{ action: "oui", title: "Je viens" }, { action: "non", title: "Je ne viens pas" }] : d.id ? [{ action: "repondre", title: "Répondre" }] : [],
 });
 async function enablePush(uid) {
   try {

@@ -70,6 +70,8 @@ Chaque matin à 9h (heure belge), la fonction `rappelsQuotidiens` envoie à l'é
 
 Seb peut couper les rappels d'un stage dans sa fiche.
 
+Les jours de cours, les élèves attendus (selon leur formule) qui n'ont pas encore répondu reçoivent aussi « Tu viens au cours aujourd'hui ? » avec les boutons **Je viens** / **Je ne viens pas**. Rien n'est envoyé si Seb a touché « Pas de cours ce jour-là ? » sur son Accueil.
+
 ## Règles du club intégrées
 - 90 h de cours et de stage pour passer au grade suivant (modifiable dans Réglages).
 - Un stage compte 5 h, coûte 45 € ; un passage de grade coûte 15 €.
