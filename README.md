@@ -72,7 +72,7 @@ Seb peut couper les rappels d'un stage dans sa fiche.
 
 Les jours de cours, les élèves attendus (selon leur formule) qui n'ont pas encore répondu reçoivent aussi « Tu viens au cours aujourd'hui ? » avec les boutons **Je viens** / **Je ne viens pas**. Rien n'est envoyé si Seb a bloqué la date (« Pas de cours ce jour-là ? » sur son Accueil, ou « Bloquer des dates » dans Cours & appel). Un cours en plus ajouté dans Cours & appel est annoncé comme les autres, sauf aux élèves qui ont un jour fixe. Après une pause de 7 jours bloqués ou plus, tous les élèves reçoivent « Les cours reprennent ! » le premier lundi non bloqué, à la place de la question du matin.
 
-Salles : lundi F5 (1er étage) et jeudi F4 (rez-de-chaussée) au départ. La salle habituelle se règle dans Réglages (`config/club.salles`) ; pour une seule date, toucher le jour dans Cours & appel (`config/club.sallesDates`).
+Salles : lundi F5 (1er étage) et jeudi F4 (rez-de-chaussée) au départ. La salle habituelle se règle dans Réglages (`config/club.salles`) ; pour une seule date, toucher le jour dans Cours & appel (`config/club.sallesDates`). L'élève voit la salle de son prochain cours.
 
 ## Règles du club intégrées
 - 90 h de cours et de stage pour passer au grade suivant (modifiable dans Réglages).

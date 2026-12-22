@@ -157,13 +157,13 @@ V.accueil=()=>{
  const ts=techSeen(hp),nd=dues().length,lbl=hp===30?"1 mois":"3 mois";
  const chip=(e,k)=>`<a href="#" class="hchip ${k==="may"?k:""}" data-a="fiche" data-id="${esc(e.id)}">${esc(nom(e))}</a>`;
  const tl=(l,cls)=>l.length?`<ol class="hlist">${l.map(([t,n])=>`<li><span>${esc(t.nom)}<br><span class="small mute">${esc(t.categorie)}</span></span><b class="${cls}">${n?n+" cours":"jamais"}</b></li>`).join("")}</ol>`:'<p class="small mute">Rien sur la période.</p>';
- return `<div class="hgrid">
+ return `<button class="p hbtn happel" data-a="appel">Faire l'appel</button><div class="hgrid">
  <section class="card hcard"><h3>Prochain cours · ${esc(fds(nc))}</h3>
   <p class="hbig"><b>${oui.length}</b> ${oui.length>1?"viennent":"vient"} <span class="small mute">· ${non.length} ne ${non.length>1?"viennent":"vient"} pas · ${att.length} sans réponse</span></p>
   ${oui.length?`<p class="hrep ok">✓ ${oui.length>1?"Viennent":"Vient"}</p><div class="hchips">${oui.map(chip).join("")}</div>`:""}
   ${non.length?`<p class="hrep warn">✗ Ne ${non.length>1?"viennent":"vient"} pas</p><div class="hchips">${non.map(chip).join("")}</div>`:""}
   ${att.length?`<p class="hrep mute">Pas encore répondu</p><div class="hchips">${att.map(e=>chip(e,"may")).join("")}</div>`:""}
-  <button class="p hbtn" data-a="appel">Faire l'appel</button><button class="hbtn" style="margin-top:8px" data-a="grpM">✉️ Envoyer un message aux élèves</button>
+  <button class="hbtn" style="margin-top:8px" data-a="grpM">✉️ Envoyer un message aux élèves</button>
   <button class="x small mute" style="width:100%;margin-top:4px" data-a="annul" data-d="${nc}">Pas de cours ce jour-là ?</button>
   ${annu.map(d=>`<p class="small" style="margin:6px 0 0">Pas de cours <b>${esc(fds(d))}</b> <button type="button" class="s" data-a="remet" data-d="${d}">Remettre</button></p>`).join("")}</section>
  <section class="card hcard"><h3>Prochain stage</h3>${stg?`<p style="margin:0"><b>${esc(stg.titre)}</b> · ${esc(fds(stg.date))}</p>

@@ -21,6 +21,7 @@ export function coursDepuis(club, date, formule = "2") {
 }
 
 export const SALLES = ["F4", "F5"];
+export const ETAGES_COURTS = { F4: "Rez", F5: "1er" };
 export const ETAGES = { F4: "rez-de-chaussée", F5: "1er étage" };
 const SALLES_DEPART = { 1: "F5", 4: "F4" }; // lundi F5, jeudi F4, tant que rien n'est réglé
 export const salleDuJour = (club, jour) => club?.salles?.[jour] ?? SALLES_DEPART[jour] ?? "";
