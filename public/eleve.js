@@ -1,4 +1,5 @@
 // Espace élève : progression, messages de Seb, demandes, stages et coordonnées.
+import { listeGrades, nomGrade, suivant } from "./grades.js";
 export function startEleve(api, eleveId, uid) {
   const $ = (i) => document.getElementById(i);
   const { esc, toast } = api;
@@ -10,7 +11,7 @@ export function startEleve(api, eleveId, uid) {
   const JOURS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
   const fd = (s) => { const d = pd(s); return d ? `${d.getDate()} ${MOIS[d.getMonth()]} ${d.getFullYear()}` : "—"; };
   const fds = (s) => { const d = pd(s); return d ? `${JOURS[d.getDay()]} ${d.getDate()} ${MOIS[d.getMonth()]}` : "—"; };
-  const gname = (g) => (!g ? "Débutant" : `${g}${g == 1 ? "er" : "e"} grade élève`);
+  const gname = (g) => esc(nomGrade(listeGrades(cfg), g));
   const SL = { P: "Présent", E: "Excusé", A: "Absent" }, SC = { P: "ok", E: "warn", A: "bad" };
 
   let me = null, msgs = {}, stages = {}, cfg = {}, cmds = {};
@@ -41,7 +42,7 @@ export function startEleve(api, eleveId, uid) {
     const last = Object.values(msgs).filter((m) => m.de !== "eleve" && !m.efface).sort((a, b) => ((a.cree || a.date) < (b.cree || b.date) ? 1 : -1))[0];
     return `<div class="bar"><h2>Bonjour ${esc(me.prenom || "")}</h2></div>
     ${(() => { const h = Number(s.heures) || 0, c = Number(s.cible) || 90, ns = Object.values(stages).filter((x) => x.date >= today()).sort((a, b) => (a.date < b.date ? -1 : 1))[0], p = ns && h < c ? proj(ns) : null, r = (x) => Math.round(x * 10) / 10;
-      return `<div class="card"><p style="margin:0 0 6px"><b>${gname(me.grade || 0)}</b> · vers le ${gname((me.grade || 0) + 1)}</p>
+      return `<div class="card"><p style="margin:0 0 6px"><b>${gname(me.grade || 0)}</b>${(() => { const n = suivant(listeGrades(cfg), me.grade); return n ? ` · vers le ${esc(n.nom)}` : ""; })()}</p>
       ${gauge(h, c, p ? p.add : 0)}
       <p class="small" style="margin:4px 0">${r(Math.min(h, c))} h sur ${c} h${h >= c ? " : <b>tu peux passer ton grade !</b>" : `. Encore ${r(c - h)} h.`}${s.total ? ` · 🥋 ${Number(s.total)} h de pratique au total` : ""}</p>
       ${p ? `<a href="#stages" class="stline ${p.ok ? "ok" : ""}">🥋 Stage ${esc(fds(ns.date))} : +${p.add} h ${p.ok ? "→ tu peux passer ton grade !" : `→ ${p.t} h sur ${c}`}${(ns.inscrits || []).includes(eleveId) ? " · inscrit ✓" : " · m'inscrire ›"}</a>` : ""}</div>`; })()}
