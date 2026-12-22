@@ -17,6 +17,7 @@ button{cursor:pointer;border:0;border-radius:8px;min-height:44px;padding:0 16px;
 button.p{background:var(--red);color:#fff;border-color:var(--red)}
 button.s{min-height:34px;padding:0 10px;font-size:14px}
 button.x{background:none;border:0}
+button:disabled{opacity:.45;cursor:not-allowed}
 label{display:block;font-size:14px;color:var(--mute);font-weight:500}
 label>input,label>select,label>textarea{margin-top:4px;color:var(--ink)}
 .scroll{overflow-x:auto}
