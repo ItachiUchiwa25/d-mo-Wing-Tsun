@@ -36,7 +36,13 @@ const T = {
 let lang = (navigator.language || "").toLowerCase().startsWith("fr") ? "fr" : "de";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fd = (s) => { if (!s) return "—"; const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(lang === "de" ? "de-DE" : "fr-BE", { day: "numeric", month: "long", year: "numeric" }); };
-const gn = (g) => (!g ? T[lang].beg : T[lang].g(g));
+// Nom du grade choisi par le prof ; les noms habituels (« 10e grade élève, 1re partie ») sont traduits, les autres affichés tels quels.
+const gn = (g, nom) => {
+  if (!nom) return !g ? T[lang].beg : T[lang].g(g);
+  if (nom === T.fr.beg) return T[lang].beg;
+  const m = nom.match(/^(\d+)(?:er|e) grade élève(?:, (\d+)(?:re|e) partie)?$/);
+  return m && lang === "de" ? T.de.g(m[1]) + (m[2] ? `, Teil ${m[2]}` : "") : esc(nom);
+};
 let P = null;
 
 function render() {
@@ -47,7 +53,7 @@ function render() {
   const h = P.heures || {}, pct = Math.min(100, ((h.depuisGrade || 0) / (h.cible || 90)) * 100), col = pct >= 100 ? "g" : pct >= 75 ? "o" : "r";
   $.innerHTML = `<div class="ph"><div><h2>${t.titre}</h2><span class="small mute">${esc(P.club || "")}</span></div>${sw}</div>
   <div class="card"><p class="big" style="margin:0">${esc(P.prenom)} ${esc(P.nom)}</p>
-    <p style="margin:4px 0 0">${t.grade} : <b>${gn(P.grade)}</b>${P.dernierPassage ? ` <span class="small mute">(${t.seit} ${fd(P.dernierPassage)})</span>` : ""}</p>
+    <p style="margin:4px 0 0">${t.grade} : <b>${gn(P.grade, P.gradeNom)}</b>${P.dernierPassage ? ` <span class="small mute">(${t.seit} ${fd(P.dernierPassage)})</span>` : ""}</p>
     <p class="small mute" style="margin:2px 0 0">${t.insc} ${fd(P.inscription)}</p></div>
   <div class="card"><h3>${t.total} : ${h.total ?? 0} ${t.h}</h3>
     <div class="kp" style="margin-top:10px"><div><b>${h.cours ?? 0}</b>${t.cours}</div><div><b>${h.stages ?? 0}</b>${t.stages}</div><div><b>${P.assiduite == null ? "—" : P.assiduite + "%"}</b>${t.ass}</div></div>
@@ -55,7 +61,7 @@ function render() {
     <p style="margin:12px 0 4px">${t.prog} : <b>${h.depuisGrade ?? 0} / ${h.cible ?? 90} ${t.h}</b></p>
     <div class="jauge ${col}"><i style="width:${pct}%"></i></div></div>
   <div class="card"><h3>${t.lst}</h3>${(P.stages || []).length ? `<table>${P.stages.slice().reverse().map((s) => `<tr><td>${fd(s.date)}<br><span class="small mute">${esc(s.titre)}</span></td><td>${s.heures} ${t.h}</td></tr>`).join("")}</table>` : `<p class="small mute">${t.none}</p>`}</div>
-  <div class="card"><h3>${t.lgr}</h3>${(P.grades || []).length ? `<table>${P.grades.slice().reverse().map((g) => `<tr><td>${fd(g.date)}</td><td><b>${gn(g.grade)}</b></td></tr>`).join("")}</table>` : `<p class="small mute">${t.none}</p>`}</div>
+  <div class="card"><h3>${t.lgr}</h3>${(P.grades || []).length ? `<table>${P.grades.slice().reverse().map((g) => `<tr><td>${fd(g.date)}</td><td><b>${gn(g.grade, g.nom)}</b></td></tr>`).join("")}</table>` : `<p class="small mute">${t.none}</p>`}</div>
   <p class="small mute" style="text-align:center">${t.maj} ${fd(P.maj)}</p>`;
 }
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-l]"); if (b) { lang = b.dataset.l; render(); } });

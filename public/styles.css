@@ -55,6 +55,7 @@ tr.cl{cursor:pointer}tr.cl:hover td{background:var(--card)}
 .vb i{display:block;width:100%;background:var(--red);border-radius:4px 4px 0 0;min-height:2px;position:relative}
 .vb i span{position:absolute;top:-18px;left:0;right:0;text-align:center;color:var(--ink);font-style:normal;font-weight:600}
 .f2{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.glist button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:start;background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:10px 4px;min-height:48px;font-weight:400}.glist button>span:last-child{white-space:nowrap}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:14px;background:var(--bg);min-height:36px;font-weight:500}
 .chip.on{background:var(--red);border-color:var(--red);color:#fff}

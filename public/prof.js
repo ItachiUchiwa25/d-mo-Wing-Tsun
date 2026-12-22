@@ -1,9 +1,10 @@
 // Espace professeur : porté du prototype. Les données passent par Firestore (api), qui garde les modifications hors ligne et synchronise tout seul.
+import { listeGrades, trouve, nomGrade, suivant } from "./grades.js";
 export function startProf(api){
 
 const CATS=["Formes","Chi Sao","Mouvements de bras","Déplacements","Défenses","Sparring","Jambes et armes"];
 const COLS=["eleves","notes","techniques","materiel","cours","stages","config","messages","demandes","inscriptions","passeports","commandes"];let NOTES={};
-const DEF_CFG={nom:"Wing Tsun Loverval",adresse:"",horaire:"Lundi et jeudi, 20h00 – 22h00",jours:[1,4],duree:120,heures:{0:90,1:90,2:90,3:90,4:90,5:90,6:90,7:90,8:90,9:90,10:90,11:90,12:90},prixStage:45,prixPassage:15,heuresStage:5};
+const DEF_CFG={nom:"Wing Tsun Loverval",adresse:"",horaire:"Lundi et jeudi, 20h00 – 22h00",jours:[1,4],duree:120,prixStage:45,prixPassage:15,heuresStage:5};
 const S={};COLS.forEach(c=>S[c]={});
 let loaded=new Set(),view="accueil";
 const $=i=>document.getElementById(i);
@@ -18,11 +19,18 @@ const JOURS=["dim.","lun.","mar.","mer.","jeu.","ven.","sam."];
 const fd=s=>{const d=pd(s);return d?`${d.getDate()} ${MOIS[d.getMonth()]} ${d.getFullYear()}`:"—"};
 const fds=s=>{const d=pd(s);return d?`${JOURS[d.getDay()]} ${d.getDate()} ${MOIS[d.getMonth()]}`:"—"};
 const age=s=>{const d=pd(s);if(!d)return"";const t=new Date();let a=t.getFullYear()-d.getFullYear();if(t<new Date(t.getFullYear(),d.getMonth(),d.getDate()))a--;return a};
-const gname=g=>!g?"Débutant":`${g}${g==1?"er":"e"} grade élève`;
+/* Grades : liste modifiable dans Réglages (voir grades.js) */
+const GL=()=>listeGrades(S.config.club);
+const gnom=g=>nomGrade(GL(),g); // texte brut (export, messages)
+const gname=g=>esc(gnom(g)); // pour l'affichage
+const gnext=g=>suivant(GL(),g);
+const gord=g=>GL().findIndex(x=>x.id===(Number(g)||0));
+const nivMax=()=>Math.max(12,...GL().map(g=>g.niveau));
+const niveaux=()=>[...Array(nivMax()+1).keys()];
 const nom=e=>`${e.prenom||""} ${e.nom||""}`.trim()||"Sans nom";
 const ini=e=>{const p=(e.prenom||"").trim(),n=(e.nom||"").trim();return((p[0]||"")+(n[0]||p[1]||"")).toUpperCase()||"?"};
 const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const cfg=()=>({...DEF_CFG,...(S.config.club||{}),heures:{...DEF_CFG.heures,...(S.config.club?.heures||{})}});
+const cfg=()=>({...DEF_CFG,...(S.config.club||{})});
 const vals=c=>Object.values(S[c]);
 const actifs=()=>vals("eleves").filter(e=>e.actif!==false).sort((a,b)=>nom(a).localeCompare(nom(b)));
 function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("on"),2200)}
@@ -56,9 +64,9 @@ const ptoken=()=>{const c="abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456
 function passData(e,s){const cf=coursFaits(),c=cfg();let coursH=0;cf.forEach(x=>{if(x.presences?.[e.id]==="P")coursH+=(Number(x.duree)||120)/60});
  const st=vals("stages").filter(x=>x.date<=today()&&(x.presents||[]).includes(e.id)).sort((a,b)=>a.date<b.date?-1:1).map(x=>({date:x.date,titre:x.titre||"",heures:Number(x.heures)||Number(c.heuresStage)||5}));
  const r=x=>Math.round(x*10)/10;
- return{prenom:e.prenom||"",nom:e.nom||"",club:c.nom,inscription:e.inscription||"",grade:Number(e.grade)||0,dernierPassage:e.dernierPassage||"",
+ return{prenom:e.prenom||"",nom:e.nom||"",club:c.nom,inscription:e.inscription||"",grade:Number(e.grade)||0,gradeNom:gnom(e.grade),dernierPassage:e.dernierPassage||"",
   heures:{total:s.tot,cours:r(coursH),stages:r(st.reduce((a,x)=>a+x.heures,0)),avant:Number(e.heuresTotalesAvant)||0,depuisGrade:s.h,cible:s.cible},
-  assiduite:s.ass,stages:st,grades:(e.historiqueGrades||[]).map(x=>({date:x.date,grade:Number(x.grade)||0})).sort((a,b)=>a.date<b.date?-1:1),maj:today()}}
+  assiduite:s.ass,stages:st,grades:(e.historiqueGrades||[]).map(x=>({date:x.date,grade:Number(x.grade)||0,nom:gnom(x.grade)})).sort((a,b)=>a.date<b.date?-1:1),maj:today()}}
 /* ---------- Calculs ---------- */
 const coursFaits=()=>vals("cours").filter(c=>c.statut==="fait").sort((a,b)=>a.date<b.date?-1:1);
 function stat(e,days=90){
@@ -68,7 +76,7 @@ function stat(e,days=90){
  const after=d=>e.dernierPassage?d>e.dernierPassage:d>=(e.inscription||"0000"); // le jour de l'inscription compte, pas celui du passage
  cf.forEach(x=>{if(after(x.date)&&x.presences?.[e.id]==="P")h+=(Number(x.duree)||120)/60});
  let hs=0;vals("stages").forEach(x=>{if(after(x.date)&&x.date<=today()&&(x.presents||[]).includes(e.id))hs+=Number(x.heures)||Number(c.heuresStage)||5});h+=hs;
- const cible=Number(c.heures[(e.grade||0)])||90;
+ const cible=trouve(GL(),e.grade)?.h||90;
  const from=addDays(today(),-days),ins=e.inscription||"0000";
  const f=e.formule||"2",all=cf.filter(x=>x.date>=from&&x.date>=ins),per=f[0]==="j"?all.filter(x=>dow(x.date)===Number(f.slice(1))):all;
  const p=per.filter(x=>x.presences?.[e.id]==="P").length,ex=per.filter(x=>x.presences?.[e.id]==="E").length;
@@ -166,7 +174,7 @@ V.eleves=()=>{
  let el=vals("eleves").sort((a,b)=>nom(a).localeCompare(nom(b)));
  return `<div class="bar"><h2>Élèves</h2>
   <input id="fq" type="search" placeholder="Rechercher un nom…" value="${esc(fq)}" aria-label="Rechercher">
-  <select id="fg" aria-label="Grade"><option value="">Tous les grades</option>${[...Array(13).keys()].map(g=>`<option value="${g}" ${fg===String(g)?"selected":""}>${gname(g)}</option>`).join("")}</select>
+  <select id="fg" aria-label="Grade"><option value="">Tous les grades</option>${GL().map(g=>`<option value="${g.id}" ${fg===String(g.id)?"selected":""}>${esc(g.nom)}</option>`).join("")}</select>
   <select id="fs" aria-label="Statut"><option value="actifs">Actifs</option><option value="tous" ${fs==="tous"?"selected":""}>Tous</option><option value="inactifs" ${fs==="inactifs"?"selected":""}>Inactifs</option></select>
   <button class="p" data-a="newEleve">+ Nouvel élève</button><button data-a="bulkM">+ Plusieurs élèves</button><button data-a="csvEleves">Export CSV</button></div>
   ${inscrBox()}<div id="elist">${eleveTable()}</div>`};
@@ -199,7 +207,7 @@ const DEFAULT_TECH=[["Formes","1re forme : Siu Nim Tao",1],["Formes","2e forme :
  ["Sparring","Sparring léger contrôlé",2],["Sparring","Sparring avec contraintes (Chi Sao vers frappe)",3],["Sparring","Sparring libre",5],
  ["Jambes et armes","Coups de pied bas",5],["Jambes et armes","Bâton long (Luk Dim Boon Kwun)",10],["Jambes et armes","Couteaux papillons (Baat Jaam Dao)",12]];
 const lv=t=>Number(t.grade)||0;
-const capG=g=>(Number(g)||0)+1; // on travaille jusqu'au grade + 1
+const capG=g=>gnext(g)?.niveau??(trouve(GL(),g)?.niveau??(Number(g)||0))+1; // on travaille jusqu'au niveau du grade suivant
 /* niveau réel d'un élève : son grade + 1, ou plus si Seb l'a relevé (expérience dans d'autres arts martiaux) */
 const capE=e=>Math.max(capG(e?.grade),Number(e?.niveauPratique)||0);
 const okE=(e,t)=>lv(t)<=capE(e)||(e?.debloque||[]).includes(t.categorie);
@@ -213,7 +221,6 @@ function techShare(n=8){const cs=coursFaits().filter(c=>(c.techniques||[]).lengt
 function tdraw(ok,n){const pool={};vals("techniques").filter(ok).forEach(t=>(pool[t.categorie]=pool[t.categorie]||[]).push(t));
  Object.values(pool).forEach(a=>a.sort(()=>Math.random()-.5));const sh=techShare().k,cs=Object.keys(pool).sort((a,b)=>((sh[a]||0)-(sh[b]||0))||(Math.random()-.5)),out=[];
  while(out.length<n&&cs.some(c=>pool[c].length))for(const c of cs){if(out.length>=n)break;const x=pool[c].shift();if(x)out.push(x.id)}return out}
-const grpMin=()=>{const g=P.grp.map(id=>S.eleves[id]).filter(Boolean);return g.length?Math.min(...g.map(e=>e.grade||0)):0};
 const tname=id=>S.techniques[id]?.nom||"";
 function tlist(ok,sel,attr){return CATS.map(c=>{const l=vals("techniques").filter(t=>t.categorie===c).sort((a,b)=>lv(a)-lv(b)||a.nom.localeCompare(b.nom));return l.length?`<div><h3 style="font-size:18px;margin:12px 0 6px;color:var(--red)">${esc(c)}</h3>${l.map(t=>{const off=!ok(t);return `<label class="small" style="display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)"><input type="checkbox" ${attr} value="${esc(t.id)}" ${sel.includes(t.id)?"checked":""} style="width:22px;height:22px;accent-color:var(--red);flex:none"><span style="flex:1">${esc(t.nom)}</span><span class="${off?"warn":"mute"}">${off?"au-dessus du niveau":"niveau "+lv(t)}</span></label>`}).join("")}</div>`:""}).join("")}
 V.techniques=()=>{
@@ -248,8 +255,8 @@ TV.bilan=()=>{const {k,tot,cs}=techShare();if(!tot)return `<p class="empty">Le b
 TV.liste=()=>{const t=vals("techniques").filter(x=>!tc||x.categorie===tc).sort((a,b)=>lv(a)-lv(b)||a.nom.localeCompare(b.nom));
  const used={};coursFaits().forEach(c=>(c.techniques||[]).forEach(id=>used[id]=(used[id]||0)+1));
  return `<div class="bar"><select id="tc" aria-label="Catégorie"><option value="">Toutes les catégories</option>${CATS.map(c=>`<option ${tc===c?"selected":""}>${esc(c)}</option>`).join("")}</select><button class="p" data-a="newTech">+ Technique</button></div>
- <p class="small mute">Le niveau est le grade à partir duquel on peut travailler la technique (un élève va jusqu'à son grade + 1). Changez-le directement dans la liste.</p>
- <table class="stack"><thead><tr><th>Technique</th><th>Catégorie</th><th>Niveau</th><th>Travaillée</th></tr></thead><tbody>${t.map(x=>`<tr><td><a href="#" data-a="editTech" data-id="${esc(x.id)}"><b>${esc(x.nom)}</b></a><div class="small mute">${esc(x.description||"")}</div></td><td>${esc(x.categorie)}</td><td><select data-tlv="${esc(x.id)}" aria-label="Niveau" style="width:auto">${[...Array(13).keys()].map(g=>`<option value="${g}" ${lv(x)===g?"selected":""}>niveau ${g}</option>`).join("")}</select></td><td>${used[x.id]||0} cours</td></tr>`).join("")}</tbody></table>`};
+ <p class="small mute">Le niveau est le grade à partir duquel on peut travailler la technique (un élève va jusqu'au grade suivant). Changez-le directement dans la liste.</p>
+ <table class="stack"><thead><tr><th>Technique</th><th>Catégorie</th><th>Niveau</th><th>Travaillée</th></tr></thead><tbody>${t.map(x=>`<tr><td><a href="#" data-a="editTech" data-id="${esc(x.id)}"><b>${esc(x.nom)}</b></a><div class="small mute">${esc(x.description||"")}</div></td><td>${esc(x.categorie)}</td><td><select data-tlv="${esc(x.id)}" aria-label="Niveau" style="width:auto">${niveaux().map(g=>`<option value="${g}" ${lv(x)===g?"selected":""}>niveau ${g}</option>`).join("")}</select></td><td>${used[x.id]||0} cours</td></tr>`).join("")}</tbody></table>`};
 
 V.materiel=()=>{
  const m=vals("materiel").sort((a,b)=>(a.categorie||"").localeCompare(b.categorie||"")||a.nom.localeCompare(b.nom));
@@ -342,7 +349,7 @@ V.stats=()=>{
   <div class="card"><h3>Temps par thème sur 3 mois</h3>${ths.map(([k,v])=>`<div class="row"><span>${esc(k)}</span><div class="pr"><i style="width:${v/tt*100}%"></i></div><em>${Math.round(v/tt*100)}%</em></div>`).join("")}
    <p class="note small">${strong.length?`Points forts : ${esc(strong.join(", "))}.`:""} ${weak.length?`À renforcer : ${esc(weak.join(", "))} (moins de 8 % du temps).`:"Répartition équilibrée."}</p></div>
   <div class="card"><h3>Assiduité par élève (90 jours)</h3>${as.map(([e,s])=>`<div class="row"><a href="#" data-a="fiche" data-id="${esc(e.id)}">${esc(nom(e))}</a><div class="pr ${s.ass<60?"":"g"}"><i style="width:${s.ass}%"></i></div><em class="${s.ass<60?"bad":""}">${s.ass}%</em></div>`).join("")}</div>
-  <div class="card"><h3>Répartition des grades</h3>${Object.keys(gr).sort((a,b)=>a-b).map(g=>`<div class="row"><span>${gname(+g)}</span><div class="pr"><i style="width:${gr[g]/gm*100}%"></i></div><em>${gr[g]}</em></div>`).join("")}</div>
+  <div class="card"><h3>Répartition des grades</h3>${Object.keys(gr).sort((a,b)=>gord(a)-gord(b)).map(g=>`<div class="row"><span>${gname(+g)}</span><div class="pr"><i style="width:${gr[g]/gm*100}%"></i></div><em>${gr[g]}</em></div>`).join("")}</div>
   ${tus.length?`<div class="card"><h3>Techniques les plus travaillées (3 mois)</h3>${tus.map(([id,n])=>`<div class="row"><span>${esc(S.techniques[id].nom)}</span><div class="pr g"><i style="width:${n/tm*100}%"></i></div><em>${n}</em></div>`).join("")}</div>`:""}
  </div>`};
 
@@ -352,9 +359,11 @@ V.reglages=()=>{const c=cfg();return `<h2>Réglages du club</h2><form id="cfgf" 
  <div class="f2"><label>Durée d'un cours (minutes)<input id="c_dur" type="number" min="30" step="15" value="${Number(c.duree)}"></label>
  <fieldset style="border:0;padding:0"><legend class="small mute">Jours de cours</legend><div class="chips">${[1,2,3,4,5,6,0].map(d=>`<label class="chip"><input type="checkbox" name="jr" value="${d}" ${c.jours.includes(d)?"checked":""} style="width:auto"> ${["Dim","Lun","Mar","Mer","Jeu","Ven","Sam"][d]}</label>`).join("")}</div></fieldset></div>
  <div class="f2"><label>Prix d'un stage (€)<input id="c_ps" type="number" min="0" value="${Number(c.prixStage)}"></label><label>Frais de passage de grade (€)<input id="c_pp" type="number" min="0" value="${Number(c.prixPassage)}"></label><label>Heures comptées par stage<input id="c_hs" type="number" min="0" step="0.5" value="${Number(c.heuresStage)}"></label></div>
- <h3>Heures de cours et de stage requises avant le passage suivant</h3>
- <div class="f2">${[...Array(13).keys()].map(g=>`<label>${gname(g)} → suivant<input type="number" min="0" name="hg" data-g="${g}" value="${Number(c.heures[g])||0}"></label>`).join("")}</div>
  <div><button class="p">Enregistrer les réglages</button></div></form>
+ <div class="card mb" style="margin-top:16px"><h3>Grades élève</h3>
+ <p class="small mute">Touchez un grade pour changer son nom, ses heures ou sa place. Les heures sont celles des cours et des stages à faire avant le passage suivant.</p>
+ <div class="glist">${GL().map(g=>{const n=actifs().filter(e=>(Number(e.grade)||0)===g.id).length;return `<button type="button" data-a="editGrade" data-id="${g.id}"><span><b>${esc(g.nom)}</b>${n?` <span class="small mute">· ${n} élève${n>1?"s":""}</span>`:""}</span><span class="small">${g.h} h ›</span></button>`}).join("")}</div>
+ <div style="margin-top:12px"><button type="button" class="p" data-a="newGrade">+ Ajouter un grade</button></div></div>
  <div class="card mb" style="margin-top:16px"><h3>Demandes d'accès professeur</h3>${vals("demandes").length?vals("demandes").map(q=>`<div class="bar" style="margin:6px 0"><span><b>${esc(q.email||"?")}</b> <span class="small mute">${esc(q.cree?fds(q.cree.slice(0,10)):"")}</span></span><button class="p s" data-a="dOk" data-id="${esc(q.id)}">Donner l'accès prof</button><button class="s" data-a="dNo" data-id="${esc(q.id)}">Refuser</button></div>`).join(""):'<p class="small mute">Aucune demande. Pour Seb : il ouvre l\'appli, touche « Première fois ? Créer mon compte » (sans code), puis « Je suis professeur : demander l\'accès ». Sa demande apparaît ici.</p>'}</div>
  <form id="profAdd" class="card mb" style="margin-top:16px"><h3>Ajouter un professeur avec son identifiant</h3>
  <p class="small">Solution de secours : la personne crée son compte sans code, l'appli lui affiche son identifiant, collez-le ici.</p>
@@ -375,7 +384,7 @@ function fiche(id,tab="infos"){
  if(tab==="infos"){
   body=`<div class="f2"><label>Prénom *<input id="e_prenom" value="${esc(e.prenom)}" required></label><label>Nom *<input id="e_nom" value="${esc(e.nom)}"></label>
   <label>Téléphone *<input id="e_tel" type="tel" value="${esc(e.tel)}"></label><label>E-mail *<input id="e_email" type="email" value="${esc(e.email)}"></label>
-  <label>Date de naissance<input id="e_naiss" type="date" value="${esc(e.naissance)}"></label><label>Grade actuel<select id="e_grade">${[...Array(13).keys()].map(g=>`<option value="${g}" ${(e.grade||0)==g?"selected":""}>${gname(g)}</option>`).join("")}</select></label></div>
+  <label>Date de naissance<input id="e_naiss" type="date" value="${esc(e.naissance)}"></label><label>Grade actuel<select id="e_grade">${GL().map(g=>`<option value="${g.id}" ${(Number(e.grade)||0)===g.id?"selected":""}>${esc(g.nom)}</option>`).join("")}</select></label></div>
   <label>Adresse *<input id="e_adr" value="${esc(e.adresse)}"></label>
   <label>Contact d'urgence (nom et téléphone)<input id="e_urg" value="${esc(e.urgence)}"></label>
   <div class="f2"><label>Date d'inscription<input id="e_ins" type="date" value="${esc(e.inscription)}"></label><label>Dernier passage de grade (se met à jour tout seul)<input id="e_dp" type="date" value="${esc(e.dernierPassage)}"></label>
@@ -387,7 +396,7 @@ function fiche(id,tab="infos"){
   <p class="small mute" style="margin-top:-6px">Vous pouvez la changer à tout moment. Elle sert à savoir qui est attendu à chaque cours et à calculer l'assiduité.</p>
   <h3 style="margin-top:18px">Expérience en arts martiaux</h3>
   <p class="small mute" style="margin-top:-6px">Pour un élève qui a déjà pratiqué ailleurs (ex. prof de kung fu) : il peut travailler au-dessus de son grade dans le programme.</p>
-  <div class="f2"><label>Niveau technique<select id="e_np"><option value="">Selon son grade</option>${[...Array(13).keys()].slice(1).map(n=>`<option value="${n}" ${Number(e.niveauPratique)===n?"selected":""}>Niveau ${n}</option>`).join("")}</select></label></div>
+  <div class="f2"><label>Niveau technique<select id="e_np"><option value="">Selon son grade</option>${niveaux().slice(1).map(n=>`<option value="${n}" ${Number(e.niveauPratique)===n?"selected":""}>Niveau ${n}</option>`).join("")}</select></label></div>
   <div class="chips" style="margin:6px 0 12px">${CATS.map(c=>`<label class="chip" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-deb value="${esc(c)}" ${(e.debloque||[]).includes(c)?"checked":""} style="width:auto"> ${esc(c)} débloqué</label>`).join("")}</div>
   <label><input id="e_act" type="checkbox" ${e.actif!==false?"checked":""} style="width:auto"> Élève actif</label>`;
   foot=`${id?`<button type="button" data-a="delEleve" data-id="${esc(id)}">Supprimer</button><button type="button" data-a="apercu" data-id="${esc(id)}">Voir son espace élève</button>`:""}<span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="p" data-a="saveEleve" data-id="${esc(id||"")}">Enregistrer</button>`}
@@ -409,11 +418,11 @@ function fiche(id,tab="infos"){
   <label>Message<textarea id="m_txt" placeholder="Ex. 10 minutes de Siu Nim Tao chaque soir, en gardant les coudes sur la ligne centrale."></textarea></label>
   <div><button type="button" class="p" data-a="addMsg" data-id="${esc(id)}">Ajouter le message</button></div>
   <h3>Échanges avec l'élève</h3>${m.length?m.map(x=>`<div class="card"><p class="small mute" style="margin:0 0 4px">${esc(fds(x.date))} · <b>${x.de==="eleve"?(x.type==="Réponse"?"Réponse de l'élève":"Message de l'élève"):esc(x.type)}</b>${x.de!=="eleve"?(x.lu?' · <span class="ok">lu</span>':' · <span class="mute">pas encore lu</span>'):""}${x.efface?' · <span class="mute">effacé par l\'élève</span>':""}</p>${x.citation?`<p class="small mute" style="margin:0 0 4px">En réponse à : « ${esc(x.citation)} »</p>`:""}<p style="margin:0 0 8px;white-space:pre-wrap">${esc(x.texte)}</p><div class="bar" style="margin:0"><button type="button" class="s" data-a="delMsg" data-id="${esc(id)}" data-m="${esc(x.id)}">Retirer</button></div></div>`).join(""):'<p class="mute small">Aucun message pour l\'instant.</p>'}`}
- if(tab==="tech"){const acq=new Set(e.techniquesAcquises||[]),g=e.grade||0;
-  const t=vals("techniques").filter(x=>(Number(x.grade)||0)<=g+1).sort((a,b)=>(a.grade||0)-(b.grade||0));
-  const need=t.filter(x=>(Number(x.grade)||0)===g+1);
-  body=`<p class="small mute">Cochez ce que l'élève maîtrise. Programme affiché jusqu'au ${gname(g+1)}.</p>
-  ${need.length?`<p class="note small">Pour le ${gname(g+1)} : <b>${need.filter(x=>acq.has(x.id)).length} / ${need.length}</b> techniques acquises.</p>`:""}
+ if(tab==="tech"){const acq=new Set(e.techniquesAcquises||[]),cap=capG(e.grade),nx=gnext(e.grade),but=nx?"jusqu'au "+esc(nx.nom):"jusqu'au niveau "+cap;
+  const t=vals("techniques").filter(x=>lv(x)<=cap).sort((a,b)=>(a.grade||0)-(b.grade||0));
+  const need=t.filter(x=>lv(x)===cap);
+  body=`<p class="small mute">Cochez ce que l'élève maîtrise. Programme affiché ${but}.</p>
+  ${need.length?`<p class="note small">Pour le ${nx?esc(nx.nom):"niveau "+cap} : <b>${need.filter(x=>acq.has(x.id)).length} / ${need.length}</b> techniques acquises.</p>`:""}
   ${CATS.map(c=>{const l=t.filter(x=>x.categorie===c);return l.length?`<div><h3 style="font-size:18px;margin-bottom:6px">${esc(c)}</h3><div class="chips">${l.map(x=>`<button type="button" class="chip ${acq.has(x.id)?"on":""}" data-a="tgl" data-id="${esc(x.id)}">${esc(x.nom)} <span class="small">(${x.grade||0})</span></button>`).join("")}</div></div>`:""}).join("")||'<p class="empty">Aucune technique dans le programme. Ajoutez-en dans l\'onglet Techniques.</p>'}`;
   foot=`<span class="sp"></span><button class="p" data-a="saveTech" data-id="${esc(id)}">Enregistrer</button>`}
  if(tab==="grade"){const h=(e.historiqueGrades||[]).slice().sort((a,b)=>a.date<b.date?1:-1),s=stat(e);
@@ -421,9 +430,9 @@ function fiche(id,tab="infos"){
   <p class="small">${s.h} h sur ${s.cible} h requises pour le grade suivant · <b>${s.tot} h de pratique au total</b>. ${s.pct>=100?'<span class="ok">Heures atteintes.</span>':""}</p>
   ${(()=>{const ns=vals("stages").filter(x=>x.date>=today()).sort((a,b)=>a.date<b.date?-1:1)[0];return ns?`<p class="small">Prochain passage possible : au stage du <b>${esc(fd(ns.date))}</b>${(ns.inscrits||[]).includes(id)?' <span class="ok">(inscrit)</span>':' <span class="mute">(pas encore inscrit)</span>'}. Le passage s'enregistre depuis le stage.</p>`:""})()}
   <p class="small mute">Le plus simple : après le stage, dans « Inscriptions &amp; détails », touchez les élèves qui ont passé leur grade. Le bouton ci-dessous sert pour un passage en dehors d'un stage (date d'aujourd'hui).</p>
-  <label>Remarque<input id="g_rem" placeholder="Ex. examen avec Sifu"></label>
+  ${gnext(e.grade)?`<label>Remarque<input id="g_rem" placeholder="Ex. examen avec Sifu"></label>
   <label><input id="g_paye" type="checkbox" style="width:auto"> Frais de passage payés (${Number(cfg().prixPassage)||15} €)</label>
-  <div><button class="p" data-a="passGrade" data-id="${esc(id)}">Valider le passage au ${gname((e.grade||0)+1)}</button></div>
+  <div><button class="p" data-a="passGrade" data-id="${esc(id)}">Valider le passage au ${esc(gnext(e.grade).nom)}</button></div>`:'<p class="note small">Dernier grade de la liste atteint. Pour aller plus loin, ajoutez un grade dans Réglages.</p>'}
   <div class="bar" style="margin:12px 0"><button type="button" data-a="passM" data-id="${esc(id)}">🛂 Passeport : QR code à imprimer</button></div>
   <h3>Historique</h3>${h.length?`<ul class="list">${h.map(x=>`<li>${esc(fd(x.date))} : ${gname(x.grade)}${x.rem?" · "+esc(x.rem):""}${x.frais?` · ${Number(x.frais)} € <span class="${x.paye?"ok":"warn"}">${x.paye?"payé":"à payer"}</span>${x.paye?"":` <button type="button" class="s" data-a="gpaye" data-id="${esc(id)}" data-g="${x.grade}">Marquer payé</button>`}`:""}</li>`).join("")}</ul>`:'<p class="mute small">Aucun passage enregistré dans l\'application.</p>'}`}
  openM(`<form method="dialog">${head(id?`<span class="who"><span class="av">${esc(ini(e))}</span>${esc(nom(e))} · <span class="small mute">${gname(e.grade||0)}</span></span>`:"Nouvel élève")}${tabs}<div class="mb">${body}</div>${foot?`<div class="mf">${foot}</div>`:""}</form>`,{t:"fiche",id,tab,acq:[...(e.techniquesAcquises||[])]})}
@@ -452,11 +461,24 @@ function count(){const v=Object.values(modal.pres);$("cnt").textContent=`${v.fil
 
 function techM(id){const t=id?S.techniques[id]:{categorie:CATS[0],grade:1};if(!t)return;
  openM(`<form method="dialog">${head(id?esc(t.nom):"Nouvelle technique")}<div class="mb"><label>Nom<input id="t_nom" value="${esc(t.nom)}" placeholder="Ex. Siu Nim Tao, 1re section"></label>
- <div class="f2"><label>Catégorie<select id="t_cat">${CATS.map(c=>`<option ${t.categorie===c?"selected":""}>${esc(c)}</option>`).join("")}</select></label><label>Grade où elle est exigée<select id="t_gr">${[...Array(13).keys()].map(g=>`<option value="${g}" ${(Number(t.grade)||0)===g?"selected":""}>${gname(g)}</option>`).join("")}</select></label></div>
+ <div class="f2"><label>Catégorie<select id="t_cat">${CATS.map(c=>`<option ${t.categorie===c?"selected":""}>${esc(c)}</option>`).join("")}</select></label><label>Grade où elle est exigée<select id="t_gr">${niveaux().map(g=>`<option value="${g}" ${lv(t)===g?"selected":""}>${esc((GL().find(x=>x.niveau===g)?.nom||"Niveau "+g).replace(/, 1re partie$/,""))}</option>`).join("")}</select></label></div>
  <label>Description / points clés<textarea id="t_desc">${esc(t.description)}</textarea></label>
  <label>Lien vidéo privé (facultatif)<input id="t_url" type="url" value="${esc(t.video)}" placeholder="https://…"></label>
  ${t.video&&/^https:\/\//.test(t.video)?`<a href="${esc(t.video)}" target="_blank" rel="noopener">Ouvrir la vidéo</a>`:""}
  </div><div class="mf">${id?`<button type="button" data-a="delTech" data-id="${esc(id)}">Supprimer</button>`:""}<span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="p" data-a="saveTechnique" data-id="${esc(id||"")}">Enregistrer</button></div></form>`,{t:"tech",id})}
+
+/* ---------- Grades ---------- */
+const partie=/, (1re|2e) partie$/;
+function gradeM(id){const l=GL(),neu=id===null,g=neu?{nom:"",h:90}:trouve(l,id);if(!g)return;
+ const i=neu?l.length:l.indexOf(g),av=l[i-1]?.id;
+ openM(`<form method="dialog">${head(neu?"Nouveau grade":esc(g.nom))}<div class="mb"><label>Nom du grade<input id="r_nom" value="${esc(g.nom)}" placeholder="Ex. 13e grade élève, 1re partie"></label>
+ <div class="f2"><label>Heures à faire avant le passage suivant<input id="r_h" type="number" min="1" step="0.5" value="${g.h}"></label>
+ ${id===0?"":`<label>Placé juste après<select id="r_ap">${l.filter(x=>x!==g).map(x=>`<option value="${x.id}" ${x.id===av?"selected":""}>${esc(x.nom)}</option>`).join("")}</select></label>`}</div>
+ ${neu||id===0||partie.test(g.nom)?"":`<div><button type="button" data-a="splitGrade" data-id="${id}">Diviser en 1re et 2e partie</button><p class="small mute" style="margin:6px 0 0">Les élèves qui ont déjà ce grade seront notés à la 1re partie.</p></div>`}
+ </div><div class="mf">${neu||id===0?"":`<button type="button" data-a="delGrade" data-id="${id}">Supprimer</button>`}<span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="p" data-a="saveGrade" data-id="${neu?"":id}">Enregistrer</button></div></form>`,{t:"grade",id})}
+const newGid=l=>Math.max(1000,...l.map(g=>g.id))+1;
+async function saveGrades(l){if(!S.config.club&&!loaded.has("config")){toast("Réglages pas encore chargés, réessayez dans un instant");return false}
+ await save("config",{...(S.config.club||{}),id:"club",grades:l.map(({id,nom,h})=>({id,nom,h}))});return true}
 
 function matM(id){const m=id?S.materiel[id]:{quantite:1,etat:"Bon"};if(!m)return;
  openM(`<form method="dialog">${head(id?esc(m.nom):"Nouvel article")}<div class="mb"><div class="f2"><label>Article<input id="m_nom" value="${esc(m.nom)}" placeholder="Ex. Pao, mannequin de bois"></label>
@@ -477,7 +499,7 @@ function stageM(id){const c=cfg(),s=id?S.stages[id]:{date:addDays(today(),30),he
  <h3>Inscrits <span class="small mute" id="icnt">${ins.size}</span></h3>
  <div class="chips">${actifs().map(e=>`<button type="button" class="chip ${ins.has(e.id)?"on":""}" data-a="itg" data-id="${esc(e.id)}">${esc(nom(e))}</button>`).join("")}</div>
  ${past?`<h3>Présents le jour du stage</h3><p class="small">Laissez allumés les élèves venus, éteignez les absents, puis <b>Enregistrer</b> : les heures du stage s'ajoutent alors à leur progression.</p><div class="chips">${actifs().map(e=>`<button type="button" class="chip ${prs.has(e.id)?"on":""}" data-a="ptg" data-id="${esc(e.id)}">${esc(nom(e))}</button>`).join("")}</div>`:""}
- ${past?`<h3>Ont passé leur grade à ce stage</h3><p class="small">Touchez les élèves qui ont réussi, puis <b>Enregistrer</b> : leur grade monte d'un cran, la date du passage devient celle du stage, leurs heures en trop sont gardées pour le grade suivant (ex. 86 h + 5 h = 91 h : il repart à 1 h) et les frais (${Number(s.prixPassage??c.prixPassage)||0} €) sont notés dans leur fiche.</p><div class="chips">${actifs().filter(e=>ins.has(e.id)||(s.passages||[]).includes(e.id)).map(e=>{const done=(s.passages||[]).includes(e.id);return `<button type="button" class="chip ${done?"on":""}" ${done?"disabled":`data-a="gtg" data-id="${esc(e.id)}"`}>${esc(nom(e))} · ${done?"passé au "+gname(e.grade||0):"vers le "+gname((e.grade||0)+1)}</button>`}).join("")||'<span class="small mute">Aucun inscrit.</span>'}</div>`:""}
+ ${past?`<h3>Ont passé leur grade à ce stage</h3><p class="small">Touchez les élèves qui ont réussi, puis <b>Enregistrer</b> : ils passent au grade suivant de la liste, la date du passage devient celle du stage, leurs heures en trop sont gardées pour le grade suivant (ex. 86 h + 5 h = 91 h : il repart à 1 h) et les frais (${Number(s.prixPassage??c.prixPassage)||0} €) sont notés dans leur fiche.</p><div class="chips">${actifs().filter(e=>ins.has(e.id)||(s.passages||[]).includes(e.id)).map(e=>{const done=(s.passages||[]).includes(e.id),nx=gnext(e.grade);return `<button type="button" class="chip ${done?"on":""}" ${done||!nx?"disabled":`data-a="gtg" data-id="${esc(e.id)}"`}>${esc(nom(e))} · ${done?"passé au "+gname(e.grade||0):nx?"vers le "+esc(nx.nom):"dernier grade atteint"}</button>`}).join("")||'<span class="small mute">Aucun inscrit.</span>'}</div>`:""}
  </div><div class="mf">${id?`<button type="button" data-a="delStage" data-id="${esc(id)}">Supprimer</button>`:""}<span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="p" data-a="saveStage" data-id="${esc(id||"")}">Enregistrer</button></div></form>`,{t:"stage",id,gp:[],ins:[...ins],prs:s.presents?[...prs]:null})}
 
 async function confirmM(msg){return new Promise(r=>{const prev=dlg.innerHTML,pm=modal;
@@ -517,10 +539,10 @@ const A={
  async saveSuivi(d){await save("eleves",{...S.eleves[d.id],souhait:fv("e_souhait"),notes:fv("e_notes"),objectif:fv("e_obj"),pretPassage:$("e_pret").checked});toast("Suivi enregistré")},
  tgl:(d,b)=>{const s=new Set(modal.acq);s.has(d.id)?s.delete(d.id):s.add(d.id);modal.acq=[...s];b.classList.toggle("on")},
  async saveTech(d){await save("eleves",{...S.eleves[d.id],techniquesAcquises:modal.acq});toast("Techniques enregistrées")},
- async passGrade(d){const e=S.eleves[d.id],g=(e.grade||0)+1,dt=today(),t=stat(e),rest=Math.max(0,Math.round((t.h-t.cible)*10)/10);
-  await save("eleves",{...e,grade:g,dernierPassage:dt,heuresInitiales:rest,pretPassage:false,historiqueGrades:[...(e.historiqueGrades||[]),{grade:g,date:dt,rem:fv("g_rem"),frais:Number(cfg().prixPassage)||15,paye:$("g_paye").checked}]});toast("Bravo ! Passage au "+gname(g));setTimeout(()=>fiche(d.id,"grade"),300)},
+ async passGrade(d){const e=S.eleves[d.id],g=gnext(e.grade)?.id;if(!g)return;const dt=today(),t=stat(e),rest=Math.max(0,Math.round((t.h-t.cible)*10)/10);
+  await save("eleves",{...e,grade:g,dernierPassage:dt,heuresInitiales:rest,pretPassage:false,historiqueGrades:[...(e.historiqueGrades||[]),{grade:g,date:dt,rem:fv("g_rem"),frais:Number(cfg().prixPassage)||15,paye:$("g_paye").checked}]});toast("Bravo ! Passage au "+gnom(g));setTimeout(()=>fiche(d.id,"grade"),300)},
  async delEleve(d){if(await confirmM("Supprimer définitivement cette fiche élève ?")){await del("eleves",d.id);closeM();toast("Fiche supprimée")}},
- async csvEleves(){await exp("eleves.csv",[["Prénom","Nom","Grade","Téléphone","E-mail","Adresse","Naissance","Urgence","Inscription","Dernier passage","Cotisation","Assurance","Heures vers grade","Assiduité 90j","Actif"],...vals("eleves").map(e=>{const s=stat(e);return[e.prenom,e.nom,gname(e.grade||0),e.tel,e.email,e.adresse,e.naissance,e.urgence,e.inscription,e.dernierPassage,cotis(e)[0],e.assurance,s.h,s.ass??"",e.actif===false?"non":"oui"]})])},
+ async csvEleves(){await exp("eleves.csv",[["Prénom","Nom","Grade","Téléphone","E-mail","Adresse","Naissance","Urgence","Inscription","Dernier passage","Cotisation","Assurance","Heures vers grade","Assiduité 90j","Actif"],...vals("eleves").map(e=>{const s=stat(e);return[e.prenom,e.nom,gnom(e.grade),e.tel,e.email,e.adresse,e.naissance,e.urgence,e.inscription,e.dernierPassage,cotis(e)[0],e.assurance,s.h,s.ass??"",e.actif===false?"non":"oui"]})])},
  async csvPres(){const el=vals("eleves").sort((a,b)=>nom(a).localeCompare(nom(b)));const cf=coursFaits();await exp("presences.csv",[["Date","Séance",...el.map(nom)],...cf.map(c=>[c.date,c.titre||"Cours",...el.map(e=>c.presences?.[e.id]||"")])])},
  async csvMat(){await exp("materiel.csv",[["Article","Catégorie","Quantité","État","Emplacement","Prêté à","Prix"],...vals("materiel").map(m=>[m.nom,m.categorie,m.quantite,m.etat,m.emplacement,m.pretA&&S.eleves[m.pretA]?nom(S.eleves[m.pretA]):"",m.prix])])},
  apercu:d=>{sessionStorage.setItem("wt-apercu",d.id);location.hash="accueil";location.reload()},
@@ -561,6 +583,17 @@ const A={
  newTech:()=>techM(null),editTech:d=>techM(d.id),
  async saveTechnique(d){if(!fv("t_nom")){toast("Indiquez un nom");return}const u=fv("t_url");await save("techniques",{...(d.id?S.techniques[d.id]:{}),...(d.id?{id:d.id}:{}),nom:fv("t_nom"),categorie:fv("t_cat"),grade:Number(fv("t_gr")),description:fv("t_desc"),video:/^https:\/\//.test(u)?u:""});closeM();toast("Technique enregistrée")},
  async delTech(d){if(await confirmM("Supprimer cette technique du programme ?")){await del("techniques",d.id);closeM()}},
+ newGrade:()=>gradeM(null),editGrade:d=>gradeM(Number(d.id)),
+ async saveGrade(d){const l=GL(),neu=d.id==="",id=neu?newGid(l):Number(d.id),nm=fv("r_nom").replace(/\s+/g," "),h=Number(fv("r_h"));
+  if(!nm){toast("Indiquez le nom du grade");return}if(!(h>0)){toast("Indiquez les heures");return}
+  if(l.some(x=>x.id!==id&&x.nom.toLowerCase()===nm.toLowerCase())){toast("Ce grade existe déjà");return}
+  const g={id,nom:nm,h},r=l.filter(x=>x.id!==id);r.splice(id===0?0:r.findIndex(x=>x.id===Number(fv("r_ap")))+1,0,g);
+  if(await saveGrades(r)){closeM();toast(neu?"Grade ajouté":"Grade enregistré")}},
+ async splitGrade(d){const l=GL(),i=l.findIndex(x=>x.id===Number(d.id)),g=l[i];if(!g)return;
+  l.splice(i,1,{...g,nom:g.nom+", 1re partie"},{id:newGid(l),nom:g.nom+", 2e partie",h:g.h});if(await saveGrades(l)){closeM();toast("Grade divisé en 2 parties")}},
+ async delGrade(d){const id=Number(d.id),n=vals("eleves").filter(e=>(Number(e.grade)||0)===id||(e.historiqueGrades||[]).some(x=>Number(x.grade)===id)).length;
+  if(n){toast(`Impossible : ${n} élève${n>1?"s ont":" a"} ce grade ou l'${n>1?"ont":"a"} passé`);return}
+  if(await confirmM("Supprimer ce grade de la liste ?")&&await saveGrades(GL().filter(x=>x.id!==id))){closeM();toast("Grade supprimé")}},
  newMat:()=>matM(null),editMat:d=>matM(d.id),
  async saveMat(d){if(!fv("m_nom")){toast("Indiquez un nom");return}await save("materiel",{...(d.id?S.materiel[d.id]:{}),...(d.id?{id:d.id}:{}),nom:fv("m_nom"),categorie:fv("m_cat"),quantite:Number(fv("m_q"))||0,seuil:Number(fv("m_s"))||0,etat:fv("m_et"),emplacement:fv("m_emp"),pretA:fv("m_pret"),prix:fv("m_px"),notes:fv("m_n")});closeM();toast("Article enregistré")},
  async delMat(d){if(await confirmM("Supprimer cet article ?")){await del("materiel",d.id);closeM()}},
@@ -573,7 +606,7 @@ const A={
  iNo:d=>{api.del("inscriptions",d.id);toast("Inscription refusée")},
  dOk:d=>{const q=S.demandes[d.id];api.set("users",d.id,{role:"prof",email:q?.email||""});api.del("demandes",d.id);toast("Accès professeur donné")},
  dNo:d=>{api.del("demandes",d.id);toast("Demande refusée")},
- grpM:()=>{const el=actifs(),gs=[...new Set(el.map(e=>e.grade||0))].sort((a,b)=>a-b);
+ grpM:()=>{const el=actifs(),gs=[...new Set(el.map(e=>e.grade||0))].sort((a,b)=>gord(a)-gord(b));
   openM(`<form method="dialog">${head("Message aux élèves")}<div class="mb">
   <h3>À qui ?</h3><div class="chips"><button type="button" class="chip" data-a="gsel" data-k="all">Tous les élèves (${el.length})</button>${gs.map(g=>`<button type="button" class="chip" data-a="gsel" data-k="g${g}">${gname(g)} (${el.filter(e=>(e.grade||0)===g).length})</button>`).join("")}</div>
   <p class="small mute" style="margin:8px 0 4px">Ou touchez les élèves un par un :</p>
@@ -604,7 +637,7 @@ const A={
  async saveStage(d){if(!fv("s_tit")){toast("Indiquez un titre");return}const u=fv("s_doc");await save("stages",{...(d.id?S.stages[d.id]:{}),...(d.id?{id:d.id}:{}),titre:fv("s_tit"),date:fv("s_date"),heure:fv("s_h"),prix:fv("s_px"),prixPassage:fv("s_pg"),lieu:fv("s_lieu"),doc:/^https:\/\//.test(u)?u:"",rappels:$("s_rap").checked,heures:Number(fv("s_hr"))||0,inscrits:modal.ins,...(modal.prs||S.stages[d.id]?.date<=today()?{presents:[...new Set([...(modal.prs||modal.ins),...(modal.gp||[])])]}:{}),passages:[...new Set([...(S.stages[d.id]?.passages||[]),...(modal.gp||[])])]});
   const st=S.stages[d.id],dt=fv("s_date")||today(),fr=Number(fv("s_pg"))||0,gp=(modal.gp||[]).filter(id=>!(st?.passages||[]).includes(id)&&S.eleves[id]);
   const sh=Number(fv("s_hr"))||Number(cfg().heuresStage)||5;
-  for(const id of gp){const e=S.eleves[id],g=(e.grade||0)+1,t=stat(e),since=e.dernierPassage||e.inscription||"0000",counted=(st?.presents||[]).includes(id)&&dt>since&&dt<=today(),rest=Math.max(0,Math.round((t.h+(counted?0:sh)-t.cible)*10)/10);
+  for(const id of gp){const e=S.eleves[id],g=gnext(e.grade)?.id;if(!g)continue;const t=stat(e),since=e.dernierPassage||e.inscription||"0000",counted=(st?.presents||[]).includes(id)&&dt>since&&dt<=today(),rest=Math.max(0,Math.round((t.h+(counted?0:sh)-t.cible)*10)/10);
    await save("eleves",{...e,id,grade:g,dernierPassage:dt,heuresInitiales:rest,pretPassage:false,historiqueGrades:[...(e.historiqueGrades||[]),{grade:g,date:dt,rem:"Stage : "+fv("s_tit"),frais:fr,paye:false}]})}
   closeM();toast(gp.length?`Stage enregistré · ${gp.length} passage${gp.length>1?"s":""} de grade 🎉`:"Stage enregistré")},
  async delStage(d){if(await confirmM("Supprimer ce stage ?")){await del("stages",d.id);closeM()}},
@@ -637,8 +670,7 @@ document.addEventListener("change",ev=>{const t=ev.target;
 document.addEventListener("submit",ev=>{if(ev.target.id!=="profAdd")return;ev.preventDefault();const u=$("p_uid").value.trim();
  if(!/^[A-Za-z0-9]{20,40}$/.test(u)){toast("Identifiant invalide");return}api.set("users",u,{role:"prof"});$("p_uid").value="";toast("Accès professeur donné")});
 document.addEventListener("submit",async ev=>{if(ev.target.id!=="cfgf")return;ev.preventDefault();
- const h={};document.querySelectorAll("[name=hg]").forEach(i=>h[i.dataset.g]=Number(i.value)||0);
- await save("config",{...(S.config.club||{}),id:"club",nom:$("c_nom").value.trim()||DEF_CFG.nom,horaire:$("c_hor").value.trim(),adresse:$("c_adr").value.trim(),duree:Number($("c_dur").value)||120,jours:[...document.querySelectorAll("[name=jr]:checked")].map(i=>Number(i.value)),heures:h,prixStage:Number($("c_ps").value)||0,prixPassage:Number($("c_pp").value)||0,heuresStage:Number($("c_hs").value)||0});toast("Réglages enregistrés")});
+ await save("config",{...(S.config.club||{}),id:"club",nom:$("c_nom").value.trim()||DEF_CFG.nom,horaire:$("c_hor").value.trim(),adresse:$("c_adr").value.trim(),duree:Number($("c_dur").value)||120,jours:[...document.querySelectorAll("[name=jr]:checked")].map(i=>Number(i.value)),prixStage:Number($("c_ps").value)||0,prixPassage:Number($("c_pp").value)||0,heuresStage:Number($("c_hs").value)||0});toast("Réglages enregistrés")});
 render();boot();
 
 return {render};
