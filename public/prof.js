@@ -1,5 +1,6 @@
 // Espace professeur : porté du prototype. Les données passent par Firestore (api), qui garde les modifications hors ligne et synchronise tout seul.
 import { listeGrades, trouve, nomGrade, suivant } from "./grades.js";
+import { lexiqueProf } from "./lexique.js";
 export function startProf(api){
 
 const CATS=["Formes","Chi Sao","Mouvements de bras","Déplacements","Défenses","Sparring","Jambes et armes"];
@@ -139,6 +140,7 @@ function render(){
 }
 addEventListener("hashchange",render);
 
+let lexEncart=()=>""; // lexique à relire (voir lexique.js)
 let hp=30; // période de l'accueil : 30 ou 91 jours
 function techSeen(days){const from=addDays(today(),-days),cs=coursFaits().filter(c=>c.date>=from&&c.date<=today()),k={};
  cs.forEach(c=>{const ids=new Set([...(c.techniques||[]),...Object.values(c.programmes||{}).flatMap(x=>x.t||[])]);ids.forEach(id=>{if(S.techniques[id])k[id]=(k[id]||0)+1})});
@@ -168,6 +170,7 @@ V.accueil=()=>{
  ${vals("demandes").length?`<a href="#reglages" class="card hcard al" style="color:inherit;text-decoration:none"><b>${vals("demandes").length}</b> demande d'accès professeur à accepter</a>`:""}
  ${(()=>{const k=cmdCounts(),p=[[k.enc,"à encaisser auprès de l'élève"],[k.fed,"à payer à la fédération"],[k.rem,"à donner à l'élève"]].filter(x=>x[0].length).map(([a,l])=>`<b>${a.length}</b> ${l}`);return p.length?`<a href="#commandes" class="card hcard al" style="color:inherit;text-decoration:none">👕 Vêtements : ${p.join(" · ")}</a>`:""})()}
  ${nd?`<a href="#rappels" class="card hcard al" style="color:inherit;text-decoration:none"><b>${nd}</b> rappel${nd>1?"s":""} cotisation / assurance à envoyer</a>`:""}
+ ${lexEncart()}
  </div>`};
 let fq="",fg="",fs="actifs";
 V.eleves=()=>{
@@ -224,7 +227,7 @@ function tdraw(ok,n){const pool={};vals("techniques").filter(ok).forEach(t=>(poo
 const tname=id=>S.techniques[id]?.nom||"";
 function tlist(ok,sel,attr){return CATS.map(c=>{const l=vals("techniques").filter(t=>t.categorie===c).sort((a,b)=>lv(a)-lv(b)||a.nom.localeCompare(b.nom));return l.length?`<div><h3 style="font-size:18px;margin:12px 0 6px;color:var(--red)">${esc(c)}</h3>${l.map(t=>{const off=!ok(t);return `<label class="small" style="display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)"><input type="checkbox" ${attr} value="${esc(t.id)}" ${sel.includes(t.id)?"checked":""} style="width:22px;height:22px;accent-color:var(--red);flex:none"><span style="flex:1">${esc(t.nom)}</span><span class="${off?"warn":"mute"}">${off?"au-dessus du niveau":"niveau "+lv(t)}</span></label>`}).join("")}</div>`:""}).join("")}
 V.techniques=()=>{
- const sub=`<div class="tabs" style="padding:0;margin-bottom:18px">${[["prep","Préparer le cours"],["bilan","Bilan"],["liste","Liste & niveaux"]].map(([k,l])=>`<button type="button" class="${tsub===k?"on":""}" data-a="tsub" data-t="${k}">${l}</button>`).join("")}</div>`;
+ const sub=`<div class="tabs" style="padding:0;margin-bottom:18px">${[["prep","Préparer le cours"],["bilan","Bilan"],["liste","Liste & niveaux"]].map(([k,l])=>`<button type="button" class="${tsub===k?"on":""}" data-a="tsub" data-t="${k}">${l}</button>`).join("")}<button type="button" data-a="lexVoir">Lexique des élèves</button></div>`;
  if(!vals("techniques").length)return `<div class="bar"><h2>Techniques &amp; programme</h2></div><div class="card"><p>Aucune technique pour l'instant.</p><button class="p" data-a="seedTech">Ajouter la liste des techniques du club (${DEFAULT_TECH.length})</button> <button data-a="newTech">+ Technique</button></div>`;
  return `<div class="bar"><h2>Techniques &amp; programme</h2></div>${sub}${TV[tsub]()}`};
 const TV={};
@@ -671,6 +674,7 @@ document.addEventListener("submit",ev=>{if(ev.target.id!=="profAdd")return;ev.pr
  if(!/^[A-Za-z0-9]{20,40}$/.test(u)){toast("Identifiant invalide");return}api.set("users",u,{role:"prof"});$("p_uid").value="";toast("Accès professeur donné")});
 document.addEventListener("submit",async ev=>{if(ev.target.id!=="cfgf")return;ev.preventDefault();
  await save("config",{...(S.config.club||{}),id:"club",nom:$("c_nom").value.trim()||DEF_CFG.nom,horaire:$("c_hor").value.trim(),adresse:$("c_adr").value.trim(),duree:Number($("c_dur").value)||120,jours:[...document.querySelectorAll("[name=jr]:checked")].map(i=>Number(i.value)),prixStage:Number($("c_ps").value)||0,prixPassage:Number($("c_pp").value)||0,heuresStage:Number($("c_hs").value)||0});toast("Réglages enregistrés")});
+lexEncart=lexiqueProf(api,{V,A,openM,closeM,head,fv,schedule,toast});
 render();boot();
 
 return {render};
