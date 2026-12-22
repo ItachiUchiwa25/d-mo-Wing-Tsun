@@ -1,7 +1,7 @@
 // Espace élève : progression, messages de Seb, demandes, stages et coordonnées.
 import { listeGrades, nomGrade, suivant } from "./grades.js";
 import { prochainCours, reponse } from "./presence.js";
-import { jourPrevu, estBloque, enPlus, plusJours } from "./jours.mjs";
+import { jourPrevu, estBloque, enPlus, plusJours, salle, salleHabituelle, ETAGES } from "./jours.mjs";
 export function startEleve(api, eleveId, uid) {
   const $ = (i) => document.getElementById(i);
   const { esc, toast } = api;
@@ -51,7 +51,9 @@ export function startEleve(api, eleveId, uid) {
     const pauses = [...new Set(off.map((x) => { let a = x, z = x; while (estBloque(cfg, plusJours(a, -1))) a = plusJours(a, -1); while (estBloque(cfg, plusJours(z, 1))) z = plusJours(z, 1);
       return (a === z ? esc(fds(x)) : `du ${esc(fds(a))} au ${esc(fds(z))}`) + (cfg.raisons?.[x] ? ` (${esc(cfg.raisons[x].toLowerCase())})` : ""); }))];
     const h = (t) => String(t || "").replace(":", "h"), plus = enPlus(cfg, d) ? cfg.ajouts[d] : null;
+    const sl = salle(cfg, d), sh = salleHabituelle(cfg, d);
     return `<section class="card" style="margin-bottom:14px"><h3>Prochain cours : ${esc(fds(d))}${d === today() ? " (aujourd'hui)" : ""}</h3>
+      ${sl ? `<p style="margin:0 0 8px">Salle <b>${esc(sl)}</b>${ETAGES[sl] ? ` (${ETAGES[sl]})` : ""}${sh && sl !== sh ? ` <b class="warn">au lieu de ${esc(sh)}</b>` : ""}</p>` : ""}
       ${plus ? `<p class="small" style="margin:6px 0 0"><b>Cours en plus, de ${esc(h(plus.de))} à ${esc(h(plus.a))}.</b></p>` : ""}
       ${off.length ? `<p class="small warn" style="margin:6px 0 0"><b>Pas de cours ${pauses.join(", ")}.</b></p>` : ""}
       <div class="vbtns"><button type="button" data-vient="1" data-d="${d}" class="${r === true ? "oui" : ""}" aria-pressed="${r === true}">✓ Je viens</button><button type="button" data-vient="0" data-d="${d}" class="${r === false ? "non" : ""}" aria-pressed="${r === false}">✗ Je ne viens pas</button></div>
