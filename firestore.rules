@@ -12,6 +12,8 @@ service cloud.firestore {
     function myEleve() { return hasUser() && get(userDoc()).data.role == "eleve" ? get(userDoc()).data.eleveId : null; }
     function onlyChanged(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
 
+    function reponseOk(r) { return r.keys().hasOnly(["date", "vient", "maj"]) && r.vient is bool && r.date.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}") && r.maj is string && r.maj.size() < 40; }
+
     match /users/{uid} {
       allow read: if (signedIn() && request.auth.uid == uid) || isProf();
       // Un élève relie son compte à sa fiche avec le code d'accès donné par Seb.
@@ -55,8 +57,9 @@ service cloud.firestore {
     match /eleves/{id} {
       allow read: if isProf() || myEleve() == id;
       allow write: if isProf();
-      // L'élève peut mettre à jour ses coordonnées, rien d'autre (pas le grade, les heures ou la cotisation).
-      allow update: if myEleve() == id && onlyChanged(["tel", "email", "adresse", "urgence", "medical", "maj"]);
+      // L'élève peut mettre à jour ses coordonnées et dire s'il vient au prochain cours, rien d'autre (pas le grade, les heures ou la cotisation).
+      allow update: if myEleve() == id && onlyChanged(["tel", "email", "adresse", "urgence", "medical", "maj", "reponse"])
+        && (!("reponse" in request.resource.data) || reponseOk(request.resource.data.reponse));
     }
 
     match /notes/{id} { allow read, write: if isProf(); }
