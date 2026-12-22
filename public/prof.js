@@ -1,7 +1,7 @@
 // Espace professeur : porté du prototype. Les données passent par Firestore (api), qui garde les modifications hors ligne et synchronise tout seul.
 import { listeGrades, trouve, nomGrade, suivant } from "./grades.js";
 import { prochainCours, reponse } from "./presence.js";
-import { jourPrevu, estBloque, enPlus } from "./jours.mjs";
+import { jourPrevu, estBloque, enPlus, SALLES, ETAGES, salleDuJour } from "./jours.mjs";
 import { calendrier } from "./calendrier.js";
 export function startProf(api){
 
@@ -363,7 +363,8 @@ V.reglages=()=>{const c=cfg();return `<h2>Réglages du club</h2><form id="cfgf" 
  <div class="f2"><label>Nom du club<input id="c_nom" value="${esc(c.nom)}"></label><label>Horaire des cours<input id="c_hor" value="${esc(c.horaire)}"></label></div>
  <label>Adresse de la salle (sert au lien Waze des stages)<input id="c_adr" value="${esc(c.adresse)}"></label>
  <div class="f2"><label>Durée d'un cours (minutes)<input id="c_dur" type="number" min="30" step="15" value="${Number(c.duree)}"></label>
- <fieldset style="border:0;padding:0"><legend class="small mute">Jours de cours</legend><div class="chips">${[1,2,3,4,5,6,0].map(d=>`<label class="chip"><input type="checkbox" name="jr" value="${d}" ${c.jours.includes(d)?"checked":""} style="width:auto"> ${["Dim","Lun","Mar","Mer","Jeu","Ven","Sam"][d]}</label>`).join("")}</div></fieldset></div>
+ <fieldset style="border:0;padding:0"><legend class="small mute">Jours de cours</legend><div class="chips">${[1,2,3,4,5,6,0].map(d=>`<label class="chip"><input type="checkbox" name="jr" value="${d}" ${c.jours.includes(d)?"checked":""} style="width:auto"> ${["Dim","Lun","Mar","Mer","Jeu","Ven","Sam"][d]}</label>`).join("")}</div></fieldset>
+ <fieldset style="border:0;padding:0"><legend class="small mute">Salle habituelle de chaque jour de cours</legend><div class="f2">${c.jours.map(d=>`<label>${JN[d][0].toUpperCase()+JN[d].slice(1)}<select name="sal" data-j="${d}"><option value="">Aucune</option>${SALLES.map(s=>`<option value="${s}" ${salleDuJour(c,d)===s?"selected":""}>${s} (${ETAGES[s]})</option>`).join("")}</select></label>`).join("")}</div><p class="small mute" style="margin:6px 0 0">Pour changer la salle d'une seule date, touchez ce jour dans Cours &amp; appel.</p></fieldset></div>
  <div class="f2"><label>Prix d'un stage (€)<input id="c_ps" type="number" min="0" value="${Number(c.prixStage)}"></label><label>Frais de passage de grade (€)<input id="c_pp" type="number" min="0" value="${Number(c.prixPassage)}"></label><label>Heures comptées par stage<input id="c_hs" type="number" min="0" step="0.5" value="${Number(c.heuresStage)}"></label></div>
  <div><button class="p">Enregistrer les réglages</button></div></form>
  <div class="card mb" style="margin-top:16px"><h3>Grades élève</h3>
@@ -448,7 +449,7 @@ function coursM(id,date){
  const pres={...(x.presences||{})},all=actifs().filter(e=>!e.inscription||e.inscription<=x.date||pres[e.id]);
  const el=all.filter(e=>attendu(e,x.date)>0),oth=all.filter(e=>!attendu(e,x.date));
  const row=(e,att)=>`<tr><td><div class="who"><span class="av">${esc(ini(e))}</span><span>${esc(nom(e))}<br><span class="small mute">${gname(e.grade||0)} · ${esc(fLabel(e))}</span></span></div></td><td><div class="pae" data-e="${esc(e.id)}" ${att?'data-x="1"':""}>${["P","E","A"].map(s=>`<button type="button" class="s ${s} ${pres[e.id]===s?"on":""}" data-a="pae" data-s="${s}" aria-label="${SL[s]}">${s}</button>`).join("")}</div></td></tr>`;
- openM(`<form method="dialog">${head(id?"Séance du "+esc(fd(x.date)):"Nouvelle séance")}<div class="mb">${x.statut==="fait"?"":CAL.rappel(x.date)}
+ openM(`<form method="dialog">${head(id?"Séance du "+esc(fd(x.date)):"Nouvelle séance")}<div class="mb">${x.statut==="fait"?"":CAL.rappel(x.date)}${jourPrevu(c,x.date)||id?CAL.salleChoix(x.date):""}
  <div class="f2"><label>Date<input id="k_date" type="date" value="${esc(x.date)}"></label><label>Durée (minutes)<input id="k_dur" type="number" min="15" step="15" value="${Number(x.duree)||120}"></label><label>Intitulé<input id="k_tit" value="${esc(x.titre||"")}" placeholder="Cours collectif"></label></div>
  <h3>Répartition du temps <span id="gauge" class="gauge"></span></h3>
  ${CATS.map((k,i)=>`<div class="sl"><span>${esc(k)}</span><input type="range" min="0" max="120" step="5" id="th${i}" value="${Number(x.themes?.[k])||0}" aria-label="${esc(k)}"><b id="thv${i}">${Number(x.themes?.[k])||0} min</b></div>`).join("")}
@@ -683,7 +684,7 @@ document.addEventListener("change",ev=>{const t=ev.target;
 document.addEventListener("submit",ev=>{if(ev.target.id!=="profAdd")return;ev.preventDefault();const u=$("p_uid").value.trim();
  if(!/^[A-Za-z0-9]{20,40}$/.test(u)){toast("Identifiant invalide");return}api.set("users",u,{role:"prof"});$("p_uid").value="";toast("Accès professeur donné")});
 document.addEventListener("submit",async ev=>{if(ev.target.id!=="cfgf")return;ev.preventDefault();
- await save("config",{...(S.config.club||{}),id:"club",nom:$("c_nom").value.trim()||DEF_CFG.nom,horaire:$("c_hor").value.trim(),adresse:$("c_adr").value.trim(),duree:Number($("c_dur").value)||120,jours:[...document.querySelectorAll("[name=jr]:checked")].map(i=>Number(i.value)),prixStage:Number($("c_ps").value)||0,prixPassage:Number($("c_pp").value)||0,heuresStage:Number($("c_hs").value)||0});toast("Réglages enregistrés")});
+ await save("config",{...(S.config.club||{}),id:"club",nom:$("c_nom").value.trim()||DEF_CFG.nom,horaire:$("c_hor").value.trim(),adresse:$("c_adr").value.trim(),duree:Number($("c_dur").value)||120,jours:[...document.querySelectorAll("[name=jr]:checked")].map(i=>Number(i.value)),salles:{...(cfg().salles||{}),...Object.fromEntries([...document.querySelectorAll("[name=sal]")].map(i=>[i.dataset.j,i.value]))},prixStage:Number($("c_ps").value)||0,prixPassage:Number($("c_pp").value)||0,heuresStage:Number($("c_hs").value)||0});toast("Réglages enregistrés")});
 render();boot();
 
 return {render};
