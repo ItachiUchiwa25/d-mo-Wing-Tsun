@@ -1,6 +1,6 @@
 // Page « Cours & appel » du professeur : une semaine à la fois, du lundi au samedi (le dimanche s'ajoute s'il s'y passe quelque chose).
 // Les stages viennent de l'onglet Stages. Les dates bloquées et les cours en plus sont dans config/club (voir presence.js).
-import { jourPrevu, estBloque, enPlus, relances, PAUSE_MIN } from "./jours.mjs";
+import { jourPrevu, estBloque, enPlus, relances, PAUSE_MIN, SALLES, ETAGES, salle, salleHabituelle } from "./jours.mjs";
 
 const JOURS = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -41,16 +41,23 @@ export function calendrier(p) {
     return dim.stages.length || dim.c || jourPrevu(cfg(), dim.d) ? l : l.slice(0, 6);
   }
 
+  // Salle d'un jour de cours, en petit ; mise en évidence si elle change exceptionnellement
+  const change = (d) => !!salleHabituelle(cfg(), d) && salle(cfg(), d) !== salleHabituelle(cfg(), d);
+  const salleTag = (j) => { const s = (j.prevu || j.fait) && salle(cfg(), j.d); return s ? `<span class="ksal ${change(j.d) ? "chg" : ""}">${esc(s)}</span>` : ""; };
+  // Boutons F4 / F5 : changent la salle de cette date seulement, enregistré tout de suite
+  const salleChoix = (d) => `<div class="ksc" data-d="${d}"><span class="small mute">Salle</span>${SALLES.map((s) => `<button type="button" class="chip ${salle(cfg(), d) === s ? "on" : ""}" data-a="calSalle" data-d="${d}" data-s="${s}" aria-pressed="${salle(cfg(), d) === s}">${s} <span class="small">${ETAGES[s]}</span></button>`).join("")}<span class="small warn">${change(d) ? `au lieu de ${esc(salleHabituelle(cfg(), d))}` : ""}</span></div>`;
+
   const kase = (j) => {
     const np = j.fait ? qui(j.c, "P").length : 0;
     const [k, t] = j.stages.length ? ["stg", "Stage"] : j.fait ? ["fait", `${np} présent${np > 1 ? "s" : ""}`] : j.bloque ? ["blq", "Bloqué"] : j.aFaire ? ["todo", "Appel à faire"]
       : j.prevu && j.d < today() ? ["", ""] : j.prevu ? (j.pret ? ["pret", "Préparé"] : ["todo", "À préparer"]) : ["", j.d >= today() ? "+ Ajouter" : ""];
-    return `<button type="button" class="kj ${k} ${j.d === today() ? "auj" : ""}" data-a="calJour" data-d="${j.d}"><span>${JOURS[dow(j.d)]}</span><b>${pd(j.d).getDate()}</b><span>${t}</span></button>`;
+    return `<button type="button" class="kj ${k} ${j.d === today() ? "auj" : ""}" data-a="calJour" data-d="${j.d}">${salleTag(j)}<span>${JOURS[dow(j.d)]}</span><b>${pd(j.d).getDate()}</b><span>${t}</span></button>`;
   };
 
   const cartePrep = (j) => {
     const th = listeThemes(j.c), nt = (j.c?.techniques || []).length, plus = enPlus(cfg(), j.d);
     return `<div class="card kc"><h4>${esc(fds(j.d))}${heure(j.d) ? ` <span class="mute">· ${esc(heure(j.d))}</span>` : ""}</h4>
+      ${salleChoix(j.d)}
       ${j.c?.titre && j.c.titre !== "Cours collectif" ? `<p>${esc(j.c.titre)}</p>` : ""}
       ${th.length ? `<ul class="kth">${th.map(([k, v]) => `<li><span>${esc(k)}</span><b>${Number(v)} min</b></li>`).join("")}</ul>` : ""}
       ${nt ? `<p class="small mute">${nt} technique${nt > 1 ? "s" : ""} au programme</p>` : ""}
@@ -67,7 +74,7 @@ export function calendrier(p) {
   const carteFait = (j) => {
     if (!j.fait) return `<div class="card kc"><h4>${esc(fds(j.d))}</h4><p class="mute">Appel pas encore fait</p><button type="button" class="p kb" data-a="appel" data-d="${j.d}">Faire l'appel</button></div>`;
     const P = qui(j.c, "P"), E = qui(j.c, "E"), A = qui(j.c, "A");
-    return `<div class="card kc"><h4>${esc(fds(j.d))}</h4><p class="ok"><b>${P.length} présent${P.length > 1 ? "s" : ""}</b></p>
+    return `<div class="card kc"><h4>${esc(fds(j.d))}${salle(cfg(), j.d) ? ` <span class="mute">· ${esc(salle(cfg(), j.d))}</span>` : ""}</h4><p class="ok"><b>${P.length} présent${P.length > 1 ? "s" : ""}</b></p>
       <div class="hchips" style="margin:0">${P.map((n) => `<span class="hchip kp">${esc(n)}</span>`).join("")}</div>
       ${E.length ? `<p class="small warn">Excusé${E.length > 1 ? "s" : ""} : ${E.map(esc).join(", ")}</p>` : ""}${A.length ? `<p class="small bad">Absent${A.length > 1 ? "s" : ""} : ${A.map(esc).join(", ")}</p>` : ""}
       <button type="button" class="kb" data-a="editCours" data-id="${esc(j.c.id)}">Corriger l'appel</button></div>`;
@@ -121,6 +128,14 @@ export function calendrier(p) {
         <fieldset class="kf"><legend><b>Un stage</b></legend><p class="small mute" style="margin:0">Il apparaît aussi dans l'onglet Stages, où les élèves s'inscrivent.</p><button type="button" class="p" data-a="calStage">Créer le stage</button></fieldset>
         ${d.d ? `<button type="button" class="x small mute" data-a="calBloc" data-d="${d.d}">Bloquer ce jour à la place</button>` : ""}`, "");
     },
+    async calSalle(d) {
+      const o = sans(cfg().sallesDates, d.d);
+      if (d.s !== salleHabituelle(cfg(), d.d)) o[d.d] = d.s; // la salle habituelle n'a pas besoin d'être notée
+      if (!await saveCfg({ sallesDates: o })) return;
+      S.config = { ...S.config, club: { ...(S.config.club || {}), sallesDates: o } };
+      const z = document.querySelector(`dialog .ksc[data-d="${d.d}"]`); if (z) z.outerHTML = salleChoix(d.d);
+      render(); toast(`${fds(d.d)} : salle ${d.s}`);
+    },
     calStage() { const d = fv("ka_d"); if (!d) return toast("Choisissez une date"); sem = wk(d); render(); p.stage(null, d); },
     async calCours() {
       const d = fv("ka_d"), de = fv("ka_de"), a = fv("ka_a");
@@ -169,5 +184,5 @@ export function calendrier(p) {
   const rappel = (d) => { const c = dernierAvant(d); if (!c) return "";
     return `<div class="note small"><b>Dernier cours, ${esc(fds(c.date))}</b><br>Présents : ${qui(c, "P").map(esc).join(", ") || "personne"}${listeThemes(c).length ? `<br>Travaillé : ${listeThemes(c).map(([k]) => esc(k)).join(", ")}` : ""}</div>`; };
 
-  return { page, actions, duree, rappel, debloque, vers: (d) => { sem = wk(d); } };
+  return { page, actions, salleChoix, duree, rappel, debloque, vers: (d) => { sem = wk(d); } };
 }
