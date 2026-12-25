@@ -74,6 +74,9 @@ Les jours de cours, les élèves attendus (selon leur formule) qui n'ont pas enc
 
 Salles : lundi F5 (1er étage) et jeudi F4 (rez-de-chaussée) au départ. La salle habituelle se règle dans Réglages (`config/club.salles`) ; pour une seule date, toucher le jour dans Cours & appel (`config/club.sallesDates`). L'élève voit la salle de son prochain cours. Centre fermé mais cours maintenu : toucher la date bloquée puis « Faire cours quand même, chez Seb » ; le rappel du matin annonce le changement de lieu.
 
+## Cours privés
+L'élève touche « Demander un cours privé » (Ma progression), sans choisir de date. Seb voit la demande sur son Accueil et propose la date, l'heure et le lieu, ou refuse. L'élève répond « Ça me va » ou « Pas possible ». Chaque étape prévient l'autre personne. Données : collection `prives` (voir `public/prive.js`). Ces heures ne comptent pas dans les heures du grade et aucun prix n'est affiché, en attendant la réponse de Seb.
+
 ## Règles du club intégrées
 - 90 h de cours et de stage pour passer au grade suivant (modifiable dans Réglages).
 - Un stage compte 5 h, coûte 45 € ; un passage de grade coûte 15 €.

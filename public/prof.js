@@ -1,7 +1,8 @@
 // Espace professeur : porté du prototype. Les données passent par Firestore (api), qui garde les modifications hors ligne et synchronise tout seul.
 import { listeGrades, trouve, nomGrade, suivant } from "./grades.js";
 import { prochainCours, reponse } from "./presence.js";
-import { jourPrevu, estBloque, enPlus, SALLES, ETAGES, salleDuJour } from "./jours.mjs";
+import { jourPrevu, estBloque, enPlus, SALLES, ETAGES, salleDuJour, CHEZ, nomLieu } from "./jours.mjs";
+import { DUREES, etatPrive, quandPrive } from "./prive.js";
 import { calendrier } from "./calendrier.js";
 export function startProf(api){
 
@@ -15,7 +16,7 @@ const catL=()=>{const src=S.config.club?.categories,l=(Array.isArray(src)&&src.l
 const cats=()=>catL().map(c=>c.id);
 const cnom=id=>catL().find(c=>c.id===id)?.nom||id||"";
 const catsUtiles=()=>cats().filter(c=>techs().some(t=>t.categorie===c)); // une catégorie encore vide ne compte pas comme « pas assez travaillée »
-const COLS=["eleves","notes","techniques","materiel","cours","stages","config","messages","demandes","inscriptions","passeports","commandes"];let NOTES={};
+const COLS=["eleves","notes","techniques","materiel","cours","stages","config","messages","demandes","inscriptions","passeports","commandes","prives"];let NOTES={};
 const DEF_CFG={nom:"Wing Tsun Loverval",adresse:"",horaire:"Lundi et jeudi, 20h00 – 22h00",jours:[1,4],duree:120,prixStage:45,prixPassage:15,heuresStage:5};
 const S={};COLS.forEach(c=>S[c]={});
 let loaded=new Set(),view="accueil";
@@ -167,6 +168,7 @@ V.accueil=()=>{
  const chip=(e,k)=>`<a href="#" class="hchip ${k==="may"?k:""}" data-a="fiche" data-id="${esc(e.id)}">${esc(nom(e))}</a>`;
  const tl=(l,cls)=>l.length?`<ol class="hlist">${l.map(([t,n])=>`<li><span>${esc(t.nom)}<br><span class="small mute">${esc(cnom(t.categorie))}</span></span><b class="${cls}">${n?n+" cours":"jamais"}</b></li>`).join("")}</ol>`:'<p class="small mute">Rien sur la période.</p>';
  return `<button class="p hbtn happel" data-a="appel">Faire l'appel</button><div class="hgrid">
+ ${privBox()}
  <section class="card hcard"><h3>Prochain cours · ${esc(fds(nc))}</h3>
   <p class="hbig"><b>${oui.length}</b> ${oui.length>1?"viennent":"vient"} <span class="small mute">· ${non.length} ne ${non.length>1?"viennent":"vient"} pas · ${att.length} sans réponse</span></p>
   ${oui.length?`<p class="hrep ok">✓ ${oui.length>1?"Viennent":"Vient"}</p><div class="hchips">${oui.map(chip).join("")}</div>`:""}
@@ -183,7 +185,7 @@ V.accueil=()=>{
   <p class="small mute" style="margin-bottom:0">% calculé sur les cours où l'élève est attendu (1 ou 2 cours par semaine). Les plus bas en haut.</p></section>
  <section class="card hcard"><h3>Techniques · ${lbl}</h3>
   ${!vals("techniques").length?'<p class="small mute">Aucune technique enregistrée.</p>':!ts.used?`<p class="small mute">Pas encore de techniques notées dans les cours de la période (${ts.n} cours). Elles se remplissent quand Seb note les techniques d'un cours.</p>`:`<div class="f2"><div><h4>Les plus vues</h4>${tl(ts.plus,"ok")}</div><div><h4>Les moins vues</h4>${tl(ts.moins,"warn")}</div></div>`}</section>
- ${(()=>{const w=vals("messages").filter(m=>m.de==="eleve"&&!m.lu&&S.eleves[m.eleveId]).sort((a,b)=>(a.cree||"")<(b.cree||"")?1:-1);return w.length?`<section class="card hcard al"><h3>De la part des élèves (${w.length})</h3><ul class="hlist">${w.map(m=>`<li><span><b>${esc(nom(S.eleves[m.eleveId]))}</b> · <span class="small mute">${esc(m.type||"Message")} · ${esc(fds(m.date))}</span>${m.citation?`<br><span class="small mute">En réponse à : « ${esc(m.citation)} »</span>`:""}<br><span class="small" style="white-space:pre-wrap">${esc(m.texte)}</span></span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="s" data-a="mRep" data-id="${esc(m.id)}" data-e="${esc(m.eleveId)}">Répondre</button><button class="s" data-a="mVu" data-id="${esc(m.id)}">Vu</button></span></li>`).join("")}</ul></section>`:""})()}
+ ${(()=>{const w=vals("messages").filter(m=>m.de==="eleve"&&!m.lu&&S.eleves[m.eleveId]&&!(m.priveId&&S.prives[m.priveId]&&etatPrive(S.prives[m.priveId],today())==="attente")).sort((a,b)=>(a.cree||"")<(b.cree||"")?1:-1);return w.length?`<section class="card hcard al"><h3>De la part des élèves (${w.length})</h3><ul class="hlist">${w.map(m=>`<li><span><b>${esc(nom(S.eleves[m.eleveId]))}</b> · <span class="small mute">${esc(m.type||"Message")} · ${esc(fds(m.date))}</span>${m.citation?`<br><span class="small mute">En réponse à : « ${esc(m.citation)} »</span>`:""}<br><span class="small" style="white-space:pre-wrap">${esc(m.texte)}</span></span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="s" data-a="mRep" data-id="${esc(m.id)}" data-e="${esc(m.eleveId)}">Répondre</button><button class="s" data-a="mVu" data-id="${esc(m.id)}">Vu</button></span></li>`).join("")}</ul></section>`:""})()}
  ${vals("inscriptions").length?`<a href="#eleves" class="card hcard al" style="color:inherit;text-decoration:none"><b>${vals("inscriptions").length}</b> nouvelle${vals("inscriptions").length>1?"s":""} inscription${vals("inscriptions").length>1?"s":""} à activer</a>`:""}
  ${vals("demandes").length?`<a href="#reglages" class="card hcard al" style="color:inherit;text-decoration:none"><b>${vals("demandes").length}</b> demande d'accès professeur à accepter</a>`:""}
  ${(()=>{const k=cmdCounts(),p=[[k.enc,"à encaisser auprès de l'élève"],[k.fed,"à payer à la fédération"],[k.rem,"à donner à l'élève"]].filter(x=>x[0].length).map(([a,l])=>`<b>${a.length}</b> ${l}`);return p.length?`<a href="#commandes" class="card hcard al" style="color:inherit;text-decoration:none">👕 Vêtements : ${p.join(" · ")}</a>`:""})()}
@@ -289,6 +291,28 @@ V.materiel=()=>{
  return `<div class="bar"><h2>Matériel</h2><button class="p" data-a="newMat">+ Article</button><button data-a="csvMat">Export CSV</button></div>
  <div class="kpis"><div class="card kpi"><b>${m.length}</b><span>articles</span></div><div class="card kpi"><b>${tot}</b><span>pièces au total</span></div><div class="card kpi ${m.some(x=>x.etat==="À remplacer")?"al":""}"><b>${m.filter(x=>x.etat==="À remplacer").length}</b><span>à remplacer</span></div><div class="card kpi"><b>${m.filter(x=>x.pretA).length}</b><span>prêtés</span></div></div>
  ${m.length?`<table class="stack"><thead><tr><th>Article</th><th>Catégorie</th><th>Quantité</th><th>État</th><th>Emplacement</th><th>Prêté à</th></tr></thead><tbody>${m.map(x=>{const low=Number(x.seuil)>0&&Number(x.quantite)<=Number(x.seuil);return `<tr class="cl" data-a="editMat" data-id="${esc(x.id)}"><td><b>${esc(x.nom)}</b></td><td>${esc(x.categorie||"")}</td><td class="${low?"bad":""}">${Number(x.quantite)||0}${low?" (stock bas)":""}</td><td><span class="tag ${x.etat==="Bon"?"ok":x.etat==="Usé"?"warn":"bad"}">${esc(x.etat||"Bon")}</span></td><td>${esc(x.emplacement||"")}</td><td>${x.pretA&&S.eleves[x.pretA]?esc(nom(S.eleves[x.pretA])):"—"}</td></tr>`}).join("")}</tbody></table>`:'<p class="empty">Aucun matériel enregistré.</p>'}`};
+
+/* ---------- Cours privés : demandes des élèves (voir prive.js) ---------- */
+const privs=()=>vals("prives").filter(p=>S.eleves[p.eleveId]);
+function privBox(){const t=today(),par=k=>privs().filter(p=>etatPrive(p,t)===k),att=par("attente").sort((a,b)=>(a.cree||"")<(b.cree||"")?-1:1),
+ suite=[...par("propose"),...par("accepte").filter(p=>p.date>=t)].sort((a,b)=>a.date+a.heure<b.date+b.heure?-1:1),n=p=>`<a href="#" data-a="fiche" data-id="${esc(p.eleveId)}" style="color:inherit"><b>${esc(nom(S.eleves[p.eleveId]))}</b></a>`;
+ return (att.length?`<section class="card hcard prive al"><h3>Demande${att.length>1?"s":""} de cours privé</h3>${att.map(p=>`<div class="pdem"><p style="margin:0">${n(p)}</p>${p.non?`<p class="small warn" style="margin:4px 0 0">Pas possible ${esc(p.non)}. Proposez un autre moment.</p>`:p.etat==="propose"?`<p class="small warn" style="margin:4px 0 0">Sans réponse à votre proposition (${esc(quandPrive(p))}).</p>`:""}
+  <div class="vbtns"><button type="button" class="p" data-a="pvM" data-id="${esc(p.id)}">Proposer un moment</button><button type="button" data-a="pvNon" data-id="${esc(p.id)}">Refuser</button></div></div>`).join("")}</section>`:"")
+ +(suite.length?`<section class="card hcard"><h3>Cours privés à venir</h3><ul class="hlist">${suite.map(p=>`<li><span>${n(p)}<br>${esc(quandPrive(p))}<br><span class="small mute">${esc(p.lieu)}</span> · <span class="small ${p.etat==="accepte"?"ok":"warn"}">${p.etat==="accepte"?"confirmé":"en attente de sa réponse"}</span></span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${p.etat==="propose"?`<button type="button" class="s" data-a="pvM" data-id="${esc(p.id)}">Modifier</button>`:""}<button type="button" class="s" data-a="pvNon" data-id="${esc(p.id)}">Annuler</button></span></li>`).join("")}</ul></section>`:"")}
+const pvLieux=()=>[CHEZ,...SALLES.map(nomLieu)];
+function pvM(id){const p=S.prives[id];if(!p)return;const f=!!p.date&&p.date>=today();let d=addDays(today(),1);while(pd(d).getDay()!==6)d=addDays(d,1);
+ openM(`<form method="dialog">${head("Cours privé · "+esc(nom(S.eleves[p.eleveId]||{})))}<div class="mb"><label>Date<input id="pv_d" type="date" min="${today()}" value="${f?p.date:d}"></label>
+ <div class="f2"><label>Début<input id="pv_h" type="time" value="${esc(p.heure||"14:00")}"></label><label>Durée<select id="pv_n">${DUREES.map(([v,l])=>`<option value="${v}" ${Number(p.duree)===v?"selected":""}>${l}</option>`).join("")}</select></label></div>
+ <div><span class="small mute">Lieu</span><div class="chips" style="margin-top:4px">${pvLieux().map(l=>`<button type="button" class="chip ${l===(p.lieu||CHEZ)?"on":""}" data-a="pvLieu" data-l="${esc(l)}">${esc(l)}</button>`).join("")}</div></div>
+ <label>Un mot (facultatif)<textarea id="pv_m"></textarea></label></div>
+ <div class="mf"><button type="button" data-a="close">Retour</button><button type="button" class="p" data-a="pvOk" data-id="${esc(id)}">Envoyer la proposition</button></div></form>`,{t:"pv",lieu:p.lieu||CHEZ})}
+// Refuser une demande, ou annuler un cours proposé ou confirmé
+function pvNon(id){const p=S.prives[id];if(!p)return;const dem=etatPrive(p,today())==="attente";
+ openM(`<form method="dialog">${head((dem?"Refuser la demande · ":"Annuler le cours privé · ")+esc(nom(S.eleves[p.eleveId]||{})))}<div class="mb">${dem?"":`<p style="margin:0">${esc(quandPrive(p))}, ${esc(p.lieu)}</p>`}<label>Un mot pour l'élève (facultatif)<textarea id="pv_m"></textarea></label></div>
+ <div class="mf"><button type="button" data-a="close">Retour</button><button type="button" class="p" data-a="pvNonOk" data-id="${esc(id)}">${dem?"Envoyer le refus":"Annuler le cours"}</button></div></form>`,{t:"pv"})}
+// Réponse de Seb : message à l'élève (avec notification), et les messages de l'élève sur cette demande sont vus
+function pvDire(p,texte){vals("messages").filter(m=>m.priveId===p.id&&m.de==="eleve"&&!m.lu).forEach(m=>api.update("messages",m.id,{lu:true}));
+ api.add("messages",{eleveId:p.eleveId,de:"prof",type:"Cours privé",texte,priveId:p.id,date:today(),lu:false,cree:new Date().toISOString()})}
 
 /* ---------- Vêtements : commandes des élèves (boutique de la fédération) ---------- */
 const SHOP="https://ewto-shop.de/";
@@ -572,6 +596,13 @@ const CAL=calendrier({cnom,S,vals,cfg,save,del,esc,nom,openM,closeM,head,fv,toas
 const A={
  ...CAL.actions,
  close:()=>closeM(),
+ pvM:d=>pvM(d.id),pvNon:d=>pvNon(d.id),
+ pvLieu:(d,b)=>{modal.lieu=d.l;b.parentElement.querySelectorAll(".chip").forEach(x=>x.classList.toggle("on",x===b))},
+ pvOk(d){const p=S.prives[d.id],o={etat:"propose",date:fv("pv_d"),heure:fv("pv_h"),duree:Number(fv("pv_n"))||60,lieu:modal.lieu,mot:fv("pv_m"),non:""};
+  if(!p){closeM();toast("L'élève a annulé sa demande");return}if(!o.date||!o.heure){toast("Indiquez la date et l'heure");return}if(o.date<today()){toast("Cette date est déjà passée");return}
+  api.update("prives",p.id,o);pvDire(p,`Je te propose ${quandPrive(o)}, ${o.lieu===CHEZ?"chez moi":o.lieu.replace("Salle","en salle")}.${o.mot?"\n"+o.mot:""}\nDis-moi si ça te va dans « Ma progression ».`);closeM();toast("Proposition envoyée à l'élève")},
+ pvNonOk(d){const p=S.prives[d.id],mot=fv("pv_m");if(!p){closeM();toast("L'élève a annulé sa demande");return}const dem=etatPrive(p,today())==="attente";
+  api.update("prives",p.id,{etat:dem?"refuse":"annule",mot});pvDire(p,(dem?"Pas possible pour le moment.":`Je dois annuler le cours privé : ${quandPrive(p)}.`)+(mot?"\n"+mot:""));closeM();toast(dem?"Refus envoyé à l'élève":"Cours annulé, l'élève est prévenu")},
  newCmd:()=>cmdM(null),editCmd:d=>cmdM(d.id),cFlt:d=>{cflt=d.f;render()},
  async saveCmd(d){const el=fv("c_el"),art=fv("c_art"),li=fv("c_lien"),ts=fv("c_tsel"),tai=ts==="autre"?fv("c_tai"):ts==="-"?"":ts;if(!el){toast("Choisissez pour qui");return}if(!ts||(ts==="autre"&&!tai)){toast("Choisissez la taille (ou « Pas de taille »)");return}if(!art){toast("Indiquez l'article");return}if(li&&!okUrl(li)){toast("Le lien doit commencer par https://");return}
   const o={...(d.id?S.commandes[d.id]:{date:today(),cree:new Date().toISOString(),de:"prof"}),eleveId:el.startsWith("prof:")?"":el,pour:el.startsWith("prof:")?el.slice(5):"",article:art,taille:tai,quantite:Math.max(1,Number(fv("c_q"))||1),prix:fv("c_px")===""?"":Number(fv("c_px")),lien:li,remarque:fv("c_rem")};if(d.id)o.id=d.id;
