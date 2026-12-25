@@ -66,15 +66,22 @@ function boot(){
 /* Résumé de progression recopié dans la fiche, pour que l'élève le voie dans son espace */
 let lastSync={};
 function syncSuivi(){if(loaded.size<COLS.length)return;
- vals("eleves").forEach(e=>{const s=stat(e);const su={total:s.tot,heures:s.h,heuresStage:s.hs,cible:s.cible,pct:s.pct,assiduite:s.ass,derniere:s.last||"",historique:s.hist.slice(0,6).map(h=>({date:h.date,s:h.s,t:(S.cours[h.id]?.programmes?.[e.id]?.t||[]).map(id=>S.techniques[id]?.nom).filter(Boolean)})),themes:Object.fromEntries(Object.entries(s.th).map(([k,v])=>[cnom(k),Math.round(v/6)/10])),revoir:aRevoir(e)};
-  const j=JSON.stringify(su);if(j!==JSON.stringify(e.suivi||null)&&lastSync[e.id]!==j){lastSync[e.id]=j;api.update("eleves",e.id,{suivi:su})}
+ vals("eleves").forEach(e=>{const s=stat(e);const su={total:s.tot,heures:s.h,heuresStage:s.hs,cible:s.cible,pct:s.pct,assiduite:s.ass,derniere:s.last||"",seances:seancesDe(e),revoir:aRevoir(e)};
+  const j=stable(su);if(j!==stable(e.suivi||null)&&lastSync[e.id]!==j){lastSync[e.id]=j;api.update("eleves",e.id,{suivi:su})}
   // Passeport : page publique du parcours (sans coordonnées ni infos médicales), ouverte par le QR code.
   if(!e.passeport){if(!lastSync["p_"+e.id]){lastSync["p_"+e.id]="1";api.update("eleves",e.id,{passeport:ptoken()})}return}
   const pd=passData(e,s),pj=JSON.stringify(pd),old=S.passeports[e.passeport];
   if(lastSync["pp_"+e.id]!==pj&&(!old||JSON.stringify({...old,id:undefined,maj:undefined})!==JSON.stringify({...pd,maj:undefined}))){lastSync["pp_"+e.id]=pj;api.set("passeports",e.passeport,pd)}})}
 // « À revoir à la maison » : techniques du dernier cours suivi par l'élève où des techniques sont notées (son programme à lui, sinon celles du cours).
-function aRevoir(e){const te=c=>{const p=c.programmes?.[e.id]?.t||[];return(p.length?p:c.techniques||[]).filter(id=>S.techniques[id])};
- const c=coursFaits().filter(x=>x.presences?.[e.id]==="P"&&te(x).length).pop();return c?{date:c.date,t:te(c)}:null}
+function aRevoir(e){const c=coursFaits().filter(x=>x.presences?.[e.id]==="P"&&techDe(x,e).length).pop();return c?{date:c.date,t:techDe(c,e)}:null}
+const techDe=(c,e)=>{const p=c.programmes?.[e.id]?.t||[];return(p.length?p:c.techniques||[]).filter(id=>S.techniques[id])};
+/* Les cours de l'élève, pour ses statistiques (voir stats.js). Si son programme diffère de celui du cours, le temps par catégorie est calculé sur le sien.
+   Limité aux 400 derniers cours (environ 4 ans) pour garder une fiche légère. */
+function seancesDe(e){return coursFaits().filter(c=>c.presences?.[e.id]).slice(-400).map(c=>{const s=c.presences[e.id],o={d:c.date,s};if(s!=="P")return o;
+ const du=Number(c.duree)||120,t=techDe(c,e),co=(c.techniques||[]).filter(id=>S.techniques[id]),perso=t.length!==co.length||t.some(id=>!co.includes(id));
+ return{...o,h:Math.round(du/6)/10,t,m:Object.fromEntries(Object.entries(perso?themesDe(t,du):tempsPar(c)).filter(([,v])=>Number(v)>0).map(([k,v])=>[k,Number(v)]))}})}
+/* Comparaison sans tenir compte de l'ordre des champs : Firestore peut les rendre dans un autre ordre. */
+const stable=v=>JSON.stringify(v,(k,x)=>x&&typeof x==="object"&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).sort(([a],[b])=>a<b?-1:1)):x);
 const ptoken=()=>{const c="abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";return [...crypto.getRandomValues(new Uint32Array(22))].map(x=>c[x%c.length]).join("")};
 function passData(e,s){const cf=coursFaits(),c=cfg();let coursH=0;cf.forEach(x=>{if(x.presences?.[e.id]==="P")coursH+=(Number(x.duree)||120)/60});
  const st=vals("stages").filter(x=>x.date<=today()&&(x.presents||[]).includes(e.id)).sort((a,b)=>a.date<b.date?-1:1).map(x=>({date:x.date,titre:x.titre||"",heures:Number(x.heures)||Number(c.heuresStage)||5}));

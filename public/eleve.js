@@ -1,6 +1,7 @@
 // Espace élève : progression, programme (techniques), parcours, messages de Seb, demandes, stages et coordonnées.
 import { listeGrades, nomGrade, suivant, niveauVise } from "./grades.js";
 import { prochainCours, reponse } from "./presence.js";
+import { carteHeures, carteTravail, carteOublis, carteMois, cartePresences, carteTotaux, texteDemande } from "./stats.js";
 import { jourPrevu, estBloque, enPlus, plusJours, salle, salleHabituelle, ETAGES } from "./jours.mjs";
 export function startEleve(api, eleveId, uid) {
   const $ = (i) => document.getElementById(i);
@@ -14,7 +15,6 @@ export function startEleve(api, eleveId, uid) {
   const fd = (s) => { const d = pd(s); return d ? `${d.getDate()} ${MOIS[d.getMonth()]} ${d.getFullYear()}` : "—"; };
   const fds = (s) => { const d = pd(s); return d ? `${JOURS[d.getDay()]} ${d.getDate()} ${MOIS[d.getMonth()]}` : "—"; };
   const gname = (g) => esc(nomGrade(listeGrades(cfg), g));
-  const SL = { P: "Présent", E: "Excusé", A: "Absent" }, SC = { P: "ok", E: "warn", A: "bad" };
 
   let me = null, msgs = {}, stages = {}, cfg = {}, cmds = {}, techs = {};
   // Réponse en cours (id du message de Seb). Peut venir du bouton « Répondre » d'une notification.
@@ -60,30 +60,25 @@ export function startEleve(api, eleveId, uid) {
       <div class="vbtns"><button type="button" data-vient="1" data-d="${d}" class="${r === true ? "oui" : ""}" aria-pressed="${r === true}">✓ Je viens</button><button type="button" data-vient="0" data-d="${d}" class="${r === false ? "non" : ""}" aria-pressed="${r === false}">✗ Je ne viens pas</button></div>
       <p class="small mute" style="margin:0">${r === null ? "Touche ta réponse, Seb la voit tout de suite." : "C'est noté, Seb le voit. Tu peux encore changer d'avis."}</p></section>`;
   };
-  // Pourcentages entiers dont la somme fait toujours 100 (les plus grands restes sont arrondis vers le haut).
-  const parts = (l) => {
-    const tot = l.reduce((a, b) => a + b, 0), ex = l.map((v) => (v / tot) * 100), out = ex.map(Math.floor);
-    ex.map((v, i) => [v - out[i], i]).sort((a, b) => b[0] - a[0]).slice(0, 100 - out.reduce((a, b) => a + b, 0)).forEach(([, i]) => out[i]++);
-    return out;
-  };
+  // Statistiques (stats.js) : période, case et jour choisis par l'élève.
+  let per = 90, cat = "", jour = "";
+  const seances = () => me.suivi?.seances || [];
+  const mesStages = () => Object.values(stages).filter((x) => x.date <= today() && (x.presents || []).includes(eleveId)).map((x) => ({ ...x, h: Number(x.heures) || Number(cfg.heuresStage) || 5 }));
+  const cnom = (id) => (cfg.categories || []).find((c) => c.id === id)?.nom || id;
   V.accueil = () => {
-    const s = me.suivi || {}, th = Object.entries(s.themes || {}).sort((a, b) => b[1] - a[1]).filter((x) => x[1] > 0), pc = parts(th.map((x) => x[1]));
+    const s = me.suivi || {}, st = { esc, seances: seances(), techs, msgs, cnom, per, sel: cat, jour, auj: today(), stages: mesStages(), horaire: cfg.horaire || "lundi et jeudi, 20h00 – 22h00" };
     const last = Object.values(msgs).filter((m) => m.de !== "eleve" && !m.efface).sort((a, b) => ((a.cree || a.date) < (b.cree || b.date) ? 1 : -1))[0];
     return `<div class="bar"><h2>Bonjour ${esc(me.prenom || "")}</h2></div>
     ${carteCours()}
-    ${(() => { const h = Number(s.heures) || 0, c = Number(s.cible) || 90, ns = Object.values(stages).filter((x) => x.date >= today()).sort((a, b) => (a.date < b.date ? -1 : 1))[0], p = ns && h < c ? proj(ns) : null, r = (x) => Math.round(x * 10) / 10;
-      return `<div class="card"><p style="margin:0 0 6px"><b>${gname(me.grade || 0)}</b>${(() => { const n = suivant(listeGrades(cfg), me.grade); return n ? ` · vers le ${esc(n.nom)}` : ""; })()}</p>
-      ${gauge(h, c, p ? p.add : 0)}
-      <p class="small" style="margin:4px 0">${r(Math.min(h, c))} h sur ${c} h${h >= c ? " : <b>tu peux passer ton grade !</b>" : `. Encore ${r(c - h)} h.`}${s.total ? ` · 🥋 ${Number(s.total)} h de pratique au total` : ""}</p>
-      ${p ? `<a href="#stages" class="stline ${p.ok ? "ok" : ""}">🥋 Stage ${esc(fds(ns.date))} : +${p.add} h ${p.ok ? "→ tu peux passer ton grade !" : `→ ${p.t} h sur ${c}`}${(ns.inscrits || []).includes(eleveId) ? " · inscrit ✓" : " · m'inscrire ›"}</a>` : ""}</div>`; })()}
-    <div class="kpis" style="margin-top:14px"><div class="card kpi"><b>${s.assiduite == null ? "—" : Number(s.assiduite) + "%"}</b><span>présence sur 3 mois</span></div><div class="card kpi"><b>${esc(s.derniere ? fds(s.derniere) : "—")}</b><span>dernier cours</span></div></div>
+    ${(() => { const h = Number(s.heures) || 0, c = Number(s.cible) || 90, ns = Object.values(stages).filter((x) => x.date >= today()).sort((a, b) => (a.date < b.date ? -1 : 1))[0], p = ns && h < c ? proj(ns) : null;
+      return `${carteHeures({ esc, heures: h, cible: c, add: p ? p.add : 0, actuel: nomGrade(listeGrades(cfg), me.grade), suivant: suivant(listeGrades(cfg), me.grade)?.nom, duree: Number(cfg.duree) || 120 })}
+      ${p ? `<a href="#stages" class="stline ${p.ok ? "ok" : ""}">🥋 Stage ${esc(fds(ns.date))} : +${p.add} h ${p.ok ? "→ tu peux passer ton grade !" : `→ ${p.t} h sur ${c}`}${(ns.inscrits || []).includes(eleveId) ? " · inscrit ✓" : " · m'inscrire ›"}</a>` : ""}`; })()}
     ${(() => { const p = prog(), n = revoir().length, l = [p.visible && p.need.length ? `${p.need.filter(acquis).length} / ${p.need.length} techniques validées pour ton prochain grade` : "", n ? `${n} technique${n > 1 ? "s" : ""} à revoir à la maison` : ""].filter(Boolean);
-      return l.length ? `<a href="#programme" class="stline" style="margin:0 0 14px">📖 ${l.join(" · ")} ›</a>` : ""; })()}
+      return l.length ? `<a href="#programme" class="stline">📖 ${l.join(" · ")} ›</a>` : ""; })()}
     ${me.objectif ? `<p class="note"><b>Mon prochain objectif :</b> ${esc(me.objectif)}</p>` : ""}
     ${last ? `<div class="card msgc ${last.lu ? "lu" : ""}" style="margin:14px 0"><p class="small mute" style="margin:0">${esc(fds(last.date))} · ${esc(last.type || "Message")} de Seb</p><p style="white-space:pre-wrap">${esc(last.texte)}</p><a href="#messages">Voir tous les messages</a></div>` : ""}
-    <div class="cols"><div class="card"><h3>Ce que j'ai travaillé</h3>${th.length ? `<p class="small mute" style="margin:4px 0 0">Part de chaque catégorie dans les cours où tu étais présent.</p>${th.map(([k, v], i) => `<div class="row cat"><span>${esc(k)}</span><div class="pr g"><i style="width:${pc[i]}%"></i></div><em>${pc[i] || "< 1"} %<small>${String(Number(v)).replace(".", ",")} h</small></em></div>`).join("")}` : '<p class="mute small">Tes statistiques apparaîtront ici quand Seb aura noté le contenu de tes cours.</p>'}</div>
-    <div class="card"><h3>Mes derniers cours</h3>${(s.historique || []).length ? `<ul class="list">${s.historique.map((h) => `<li>${esc(fds(h.date))} : <span class="${SC[h.s] || ""}">${SL[h.s] || ""}</span>${(h.t || []).length ? `<br><span class="small mute">${h.t.map(esc).join(", ")}</span>` : ""}</li>`).join("")}</ul>` : '<p class="mute small">Aucun cours.</p>'}
-    <p class="small mute">Cours : ${esc(cfg.horaire || "lundi et jeudi, 20h00 – 22h00")}</p></div></div>
+    ${carteTravail(st)}${carteOublis(st)}${carteMois(st)}${cartePresences(st)}
+    ${carteTotaux({ ...st, total: Number(s.total) || 0, avant: Number(me.heuresTotalesAvant) || 0 })}
     ${parcours()}`;
   };
   /* ---------- Mon programme : à revoir à la maison + techniques du prochain grade ---------- */
@@ -115,7 +110,7 @@ export function startEleve(api, eleveId, uid) {
     const h = (me.historiqueGrades || []).filter((x) => x.date).map((x) => ({ date: x.date, ic: "🏅", t: gname(x.grade), s: "Passage de grade", o: 2 }));
     // Grade noté directement dans la fiche, sans passage enregistré dans l'appli.
     if (me.dernierPassage && !h.some((x) => x.date === me.dernierPassage)) h.push({ date: me.dernierPassage, ic: "🏅", t: gname(me.grade), s: "Passage de grade", o: 2 });
-    Object.values(stages).filter((x) => x.date <= today() && (x.presents || []).includes(eleveId)).forEach((x) => h.push({ date: x.date, ic: "🥋", t: esc(x.titre || "Stage"), s: `Stage · +${Number(x.heures) || Number(cfg.heuresStage) || 5} h`, o: 1 }));
+    mesStages().forEach((x) => h.push({ date: x.date, ic: "🥋", t: esc(x.titre || "Stage"), s: `Stage · +${x.h} h`, o: 1 }));
     if (me.inscription) h.push({ date: me.inscription, ic: "👋", t: "Inscription au club", s: "", o: 0 });
     h.sort((a, b) => (a.date === b.date ? b.o - a.o : a.date < b.date ? 1 : -1));
     return `<div class="card" style="margin-top:22px"><h3>Mon parcours</h3>${h.length ? `<ul class="tlist">${h.map((x) => `<li><span aria-hidden="true">${x.ic}</span><div><b>${x.t}</b><p class="small mute">${esc(fd(x.date))}${x.s ? " · " + x.s : ""}</p></div></li>`).join("")}</ul>` : '<p class="mute small">Tes grades et tes stages apparaîtront ici.</p>'}</div>`;
@@ -195,6 +190,26 @@ export function startEleve(api, eleveId, uid) {
     if (v === "messages") Object.values(msgs).filter((m) => m.de !== "eleve" && !m.lu).forEach((m) => api.update("messages", m.id, { lu: true }));
   }
   addEventListener("hashchange", render);
+  document.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-per],[data-cat],[data-jour],[data-revoir]");
+    if (!b || !$("main").contains(b)) return;
+    const d = b.dataset;
+    if (d.revoir) {
+      const t = techs[d.revoir];
+      if (!t) return;
+      b.disabled = true; // évite un double envoi ; l'affichage suit le message enregistré
+      api.add("messages", { eleveId, de: "eleve", type: "Demande", texte: texteDemande(t.nom), date: today(), lu: false, cree: new Date().toISOString(), uid });
+      toast("Demande envoyée à Seb");
+      return;
+    }
+    if (d.per) { per = Number(d.per); cat = ""; }
+    if (d.cat) cat = d.cat;
+    if (d.jour) jour = d.jour;
+    render();
+    // La page est redessinée : on rend le focus au bouton touché.
+    const k = Object.keys(d)[0];
+    [...document.querySelectorAll(`[data-${k}]`)].find((x) => x.dataset[k] === d[k])?.focus({ preventScroll: true });
+  });
   document.addEventListener("submit", (ev) => {
     if (ev.target.id !== "coord") return;
     ev.preventDefault();
