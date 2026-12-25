@@ -1,6 +1,7 @@
 // Espace élève : progression, messages de Seb, demandes, stages et coordonnées.
 import { listeGrades, nomGrade, suivant } from "./grades.js";
 import { prochainCours, reponse } from "./presence.js";
+import { etatPrive, quandPrive } from "./prive.js";
 import { jourPrevu, estBloque, enPlus, plusJours, salle, salleHabituelle, nomLieu, ETAGES } from "./jours.mjs";
 export function startEleve(api, eleveId, uid) {
   const $ = (i) => document.getElementById(i);
@@ -16,7 +17,7 @@ export function startEleve(api, eleveId, uid) {
   const gname = (g) => esc(nomGrade(listeGrades(cfg), g));
   const SL = { P: "Présent", E: "Excusé", A: "Absent" }, SC = { P: "ok", E: "warn", A: "bad" };
 
-  let me = null, msgs = {}, stages = {}, cfg = {}, cmds = {};
+  let me = null, msgs = {}, stages = {}, cfg = {}, cmds = {}, prives = null;
   // Réponse en cours (id du message de Seb). Peut venir du bouton « Répondre » d'une notification.
   let repId = sessionStorage.getItem("wt-rep") || "";
   sessionStorage.removeItem("wt-rep");
@@ -26,6 +27,7 @@ export function startEleve(api, eleveId, uid) {
   api.watch("messages", (o) => { msgs = o; render(); }, api.query("messages", "eleveId", eleveId));
   api.watch("stages", (o) => { stages = o; render(); });
   api.watch("commandes", (o) => { cmds = o; render(); }, api.query("commandes", "eleveId", eleveId));
+  api.watch("prives", (o) => { prives = o; render(); }, api.query("prives", "eleveId", eleveId));
   api.watchDoc("config", "club", (d) => { cfg = d || {}; render(); });
 
   const V = {};
@@ -59,16 +61,30 @@ export function startEleve(api, eleveId, uid) {
       <div class="vbtns"><button type="button" data-vient="1" data-d="${d}" class="${r === true ? "oui" : ""}" aria-pressed="${r === true}">✓ Je viens</button><button type="button" data-vient="0" data-d="${d}" class="${r === false ? "non" : ""}" aria-pressed="${r === false}">✗ Je ne viens pas</button></div>
       <p class="small mute" style="margin:0">${r === null ? "Touche ta réponse, Seb la voit tout de suite." : "C'est noté, Seb le voit. Tu peux encore changer d'avis."}</p></section>`;
   };
+  // Cours privé : une demande à la fois. Un cours déjà passé laisse la place à une nouvelle demande.
+  const monPrive = () => Object.values(prives || {}).filter((p) => !(p.etat === "accepte" && p.date < today())).sort((a, b) => ((a.cree || "") < (b.cree || "") ? 1 : -1))[0];
+  const aRepondre = () => { const p = monPrive(); return !!p && etatPrive(p, today()) === "propose"; }; // en haut de la page tant que l'élève n'a pas répondu
+  const cartePrive = () => {
+    if (!prives || me.actif === false) return ""; // pas encore chargé : ne pas proposer une deuxième demande
+    const p = monPrive(), e = p && etatPrive(p, today()), id = esc(p?.id), mot = p?.mot && e !== "attente" ? `<p class="note small" style="margin:8px 0;white-space:pre-wrap">${esc(p.mot)}</p>` : "";
+    const carte = (titre, corps, cls = "") => `<section class="card prive ${cls}" style="margin-bottom:14px"><h3>${titre}</h3>${corps}</section>`;
+    const moment = () => `<p class="pquand">${esc(quandPrive(p))}</p><p style="margin:0">${esc(p.lieu)}</p>${mot}`;
+    if (e === "attente") return carte("Cours privé avec Seb", `<p class="warn" style="margin:6px 0 0"><b>En attente de la réponse de Seb</b></p><p style="margin:4px 0 0">Seb te proposera un moment.</p><button type="button" class="x small mute" data-pv="retire" data-id="${id}">Annuler ma demande</button>`);
+    if (e === "propose") return carte("Seb te propose un cours privé", `${moment()}<div class="vbtns"><button type="button" class="oui" data-pv="ok" data-id="${id}">Ça me va</button><button type="button" data-pv="non" data-id="${id}">Pas possible</button></div>`, "al");
+    if (e === "accepte") return carte("Ton cours privé", `<p class="ok" style="margin:6px 0 0"><b>Confirmé</b></p>${moment()}<button type="button" class="x small mute" data-pv="retire" data-id="${id}">Je ne peux plus venir</button>`, "conf");
+    return carte("Cours privé avec Seb", `<p style="margin:6px 0 10px">${e === "refuse" ? '<b class="warn">Pas possible pour le moment.</b>' : e === "annule" ? `<b class="warn">Seb a dû annuler${p.date ? ` le cours du ${esc(quandPrive(p))}` : ""}.</b>` : "Envie d'un cours rien que pour toi ? Seb te proposera un moment."}</p>${mot}<button type="button" class="hbtn" data-pv="demande">${e ? "Refaire une demande" : "Demander un cours privé"}</button>`);
+  };
   V.accueil = () => {
     const s = me.suivi || {}, th = Object.entries(s.themes || {}).sort((a, b) => b[1] - a[1]), tm = Math.max(1, ...th.map((x) => x[1]));
-    const last = Object.values(msgs).filter((m) => m.de !== "eleve" && !m.efface).sort((a, b) => ((a.cree || a.date) < (b.cree || b.date) ? 1 : -1))[0];
+    const last = Object.values(msgs).filter((m) => m.de !== "eleve" && !m.efface && !m.priveId).sort((a, b) => ((a.cree || a.date) < (b.cree || b.date) ? 1 : -1))[0];
     return `<div class="bar"><h2>Bonjour ${esc(me.prenom || "")}</h2></div>
-    ${carteCours()}
+    ${aRepondre() ? cartePrive() : ""}${carteCours()}
     ${(() => { const h = Number(s.heures) || 0, c = Number(s.cible) || 90, ns = Object.values(stages).filter((x) => x.date >= today()).sort((a, b) => (a.date < b.date ? -1 : 1))[0], p = ns && h < c ? proj(ns) : null, r = (x) => Math.round(x * 10) / 10;
       return `<div class="card"><p style="margin:0 0 6px"><b>${gname(me.grade || 0)}</b>${(() => { const n = suivant(listeGrades(cfg), me.grade); return n ? ` · vers le ${esc(n.nom)}` : ""; })()}</p>
       ${gauge(h, c, p ? p.add : 0)}
       <p class="small" style="margin:4px 0">${r(Math.min(h, c))} h sur ${c} h${h >= c ? " : <b>tu peux passer ton grade !</b>" : `. Encore ${r(c - h)} h.`}${s.total ? ` · 🥋 ${Number(s.total)} h de pratique au total` : ""}</p>
       ${p ? `<a href="#stages" class="stline ${p.ok ? "ok" : ""}">🥋 Stage ${esc(fds(ns.date))} : +${p.add} h ${p.ok ? "→ tu peux passer ton grade !" : `→ ${p.t} h sur ${c}`}${(ns.inscrits || []).includes(eleveId) ? " · inscrit ✓" : " · m'inscrire ›"}</a>` : ""}</div>`; })()}
+    <div style="margin-top:14px">${aRepondre() ? "" : cartePrive()}</div>
     <div class="kpis" style="margin-top:14px"><div class="card kpi"><b>${s.assiduite == null ? "—" : Number(s.assiduite) + "%"}</b><span>présence sur 3 mois</span></div><div class="card kpi"><b>${esc(s.derniere ? fds(s.derniere) : "—")}</b><span>dernier cours</span></div></div>
     ${me.objectif ? `<p class="note"><b>Mon prochain objectif :</b> ${esc(me.objectif)}</p>` : ""}
     ${last ? `<div class="card msgc ${last.lu ? "lu" : ""}" style="margin:14px 0"><p class="small mute" style="margin:0">${esc(fds(last.date))} · ${esc(last.type || "Message")} de Seb</p><p style="white-space:pre-wrap">${esc(last.texte)}</p><a href="#messages">Voir tous les messages</a></div>` : ""}
@@ -82,7 +98,7 @@ export function startEleve(api, eleveId, uid) {
     <form class="card mb" id="dem" style="margin-bottom:18px"><label>Envie de travailler un point ? Écris à Seb<textarea id="d_txt" placeholder="Ex. j'aimerais revoir le Chi Sao au prochain cours"></textarea></label><div><button class="p">Envoyer à Seb</button></div></form>
     ${m.length ? m.map((x) => `<div class="card msgc ${x.lu || x.de === "eleve" ? "lu" : ""}" style="margin-bottom:10px"><p class="small mute" style="margin:0">${esc(fds(x.date))} · <b>${x.de === "eleve" ? "Moi" : esc(x.type || "Message") + " de Seb"}</b></p>${x.citation ? `<p class="small mute" style="margin:6px 0 0;border-left:3px solid var(--line,#555);padding-left:8px">${esc(x.citation)}</p>` : ""}<p style="white-space:pre-wrap;margin:6px 0 0">${esc(x.texte)}</p>
       ${repId === x.id ? `<form class="mrep" id="repf" data-id="${esc(x.id)}" style="margin-top:10px"><textarea id="r_txt" placeholder="Ta réponse à Seb"></textarea><div class="bar" style="margin:8px 0 0"><button type="button" class="s" data-rep="">Annuler</button><button class="p">Envoyer</button></div></form>`
-      : `<div class="bar" style="margin:10px 0 0">${x.de !== "eleve" ? `<button type="button" class="s" data-rep="${esc(x.id)}">Répondre</button>` : ""}<button type="button" class="s" data-eff="${esc(x.id)}">Effacer</button></div>`}</div>`).join("") : '<p class="empty">Aucun message pour l\'instant.</p>'}`;
+      : `<div class="bar" style="margin:10px 0 0">${x.priveId && x.de !== "eleve" ? '<a class="btn" href="#accueil">Voir mon cours privé</a>' : ""}${x.de !== "eleve" ? `<button type="button" class="s" data-rep="${esc(x.id)}">Répondre</button>` : ""}<button type="button" class="s" data-eff="${esc(x.id)}">Effacer</button></div>`}</div>`).join("") : '<p class="empty">Aucun message pour l\'instant.</p>'}`;
   };
   V.stages = () => {
     const st = Object.values(stages).filter((s) => s.date >= today()).sort((a, b) => (a.date < b.date ? -1 : 1));
@@ -218,6 +234,31 @@ export function startEleve(api, eleveId, uid) {
     // Prévient Seb (Accueil + notification), surtout s'il doit rembourser.
     api.add("messages", { eleveId, de: "eleve", type: "Commande annulée", texte: `${c.article}${c.taille ? " · taille " + c.taille : ""}${c.paye ? "\nDéjà payée : à rembourser" + ((Number(c.prix) || 0) ? " (" + eur((Number(c.prix) || 0) * (Number(c.quantite) || 1)) + ")" : "") : ""}`, date: today(), lu: false, cree: new Date().toISOString(), uid });
     toast("Commande annulée, Seb est prévenu");
+  });
+  document.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-pv]");
+    if (!b) return;
+    const p = prives?.[b.dataset.id], k = b.dataset.pv;
+    // Prévient Seb (Accueil + notification)
+    const dire = (id, texte) => api.add("messages", { eleveId, de: "eleve", type: "Cours privé", texte, priveId: id, date: today(), lu: false, cree: new Date().toISOString(), uid });
+    if (k === "demande") {
+      const prec = monPrive();
+      if (prec && !["refuse", "annule"].includes(prec.etat)) return;
+      if (prec) api.del("prives", prec.id);
+      dire(api.add("prives", { eleveId, etat: "attente", cree: new Date().toISOString(), uid }), "Aimerait un cours privé avec vous.");
+      toast("Demande envoyée à Seb");
+      return;
+    }
+    if (!p) return;
+    if (k === "ok" && etatPrive(p, today()) === "propose") { api.update("prives", p.id, { etat: "accepte" }); dire(p.id, `C'est confirmé : ${quandPrive(p)}, ${p.lieu}.`); toast("C'est confirmé, Seb est prévenu"); }
+    if (k === "non" && p.etat === "propose") { api.update("prives", p.id, { etat: "attente", non: quandPrive(p) }); dire(p.id, `Pas possible ${quandPrive(p)}. Proposez un autre moment.`); toast("Seb te proposera un autre moment"); }
+    if (k === "retire") {
+      const conf = p.etat === "accepte";
+      if (!confirm(conf ? "Annuler ton cours privé ? Seb sera prévenu." : "Annuler ta demande ?")) return;
+      api.del("prives", p.id);
+      dire(p.id, conf ? `Ne peut plus venir : ${quandPrive(p)}.` : "A annulé sa demande de cours privé.");
+      toast("C'est annulé, Seb est prévenu");
+    }
   });
   document.addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-vient]");
