@@ -1,6 +1,6 @@
 // Service worker : garde l'appli disponible sans réseau et affiche les notifications reçues en arrière-plan.
-const VERSION = "wt-v9";
-const SHELL = ["/", "/index.html", "/styles.css", "/app.js", "/prof.js", "/eleve.js", "/grades.js", "/firebase-config.js", "/manifest.webmanifest", "/icons/logo-192.png", "/icons/logo-512.png", "/icons/logo-rond.png", "/icons/logo-complet.jpg", "/icons/badge-96.png"];
+const VERSION = "wt-v18";
+const SHELL = ["/", "/index.html", "/styles.css", "/app.js", "/prof.js", "/eleve.js", "/grades.js", "/presence.js", "/calendrier.js", "/jours.mjs", "/presence.html", "/firebase-config.js", "/manifest.webmanifest", "/icons/logo-192.png", "/icons/logo-512.png", "/icons/logo-rond.png", "/icons/logo-complet.jpg", "/icons/badge-96.png"];
 
 importScripts("/firebase-config.js");
 importScripts("https://www.gstatic.com/firebasejs/13.5.1/firebase-app-compat.js", "https://www.gstatic.com/firebasejs/13.5.1/firebase-messaging-compat.js");
@@ -36,15 +36,24 @@ if (self.FIREBASE_CONFIG?.apiKey && !self.FIREBASE_CONFIG.apiKey.startsWith("A_R
     return self.registration.showNotification(d.title || "Wing Tsun Loverval", {
       body: d.body || "", icon: "/icons/logo-192.png", badge: "/icons/badge-96.png",
       tag: d.tag || undefined, renotify: !!d.tag, vibrate: [200, 100, 200], timestamp: Date.now(),
-      data: { url: d.url || "/", id: d.id || "" },
-      // Bouton « Répondre » sur les messages de Seb (balayer la notification l'efface).
-      actions: d.id ? [{ action: "repondre", title: "Répondre" }] : [],
+      data: { url: d.url || "/", id: d.id || "", jeton: d.jeton || "" },
+      // Rappel du cours : réponse directe, sans ouvrir l'appli. Messages de Seb : bouton « Répondre » (balayer la notification l'efface).
+      actions: d.jeton ? [{ action: "oui", title: "Je viens" }, { action: "non", title: "Je ne viens pas" }] : d.id ? [{ action: "repondre", title: "Répondre" }] : [],
     });
+  });
+}
+// Réponse « Je viens / Je ne viens pas » depuis la notification. En cas d'échec, une notification invite à réessayer (la toucher ouvre la page de réponse).
+async function repondreCours(d, vient) {
+  const ok = await fetch(`${self.NOTIF_URL}/presence`, { method: "POST", body: JSON.stringify({ jeton: d.jeton, vient }) }).then((r) => r.ok).catch(() => false);
+  return self.registration.showNotification(ok ? "C'est noté" : "Réponse pas envoyée", {
+    body: ok ? (vient ? "Tu viens au cours, à tout à l'heure !" : "Tu ne viens pas cette fois. Seb le voit dans l'appli.") : "Touche ici pour réessayer.",
+    icon: "/icons/logo-192.png", badge: "/icons/badge-96.png", tag: "wt-cours", data: { url: ok ? "/" : d.url },
   });
 }
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   const d = e.notification.data || {};
+  if (d.jeton && (e.action === "oui" || e.action === "non")) { e.waitUntil(repondreCours(d, e.action === "oui")); return; }
   const url = e.action === "repondre" && d.id ? `/?n=1&rep=${encodeURIComponent(d.id)}#messages` : d.url || "/";
   e.waitUntil(self.clients.matchAll({ type: "window" }).then((cs) => { for (const c of cs) { if ("focus" in c) { c.navigate(url); return c.focus(); } } return self.clients.openWindow(url); }));
 });

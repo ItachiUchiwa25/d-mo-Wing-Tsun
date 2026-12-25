@@ -1,5 +1,7 @@
 // Espace élève : progression, programme (techniques), parcours, messages de Seb, demandes, stages et coordonnées.
 import { listeGrades, nomGrade, suivant, niveauVise } from "./grades.js";
+import { prochainCours, reponse } from "./presence.js";
+import { jourPrevu, estBloque, enPlus, plusJours, salle, salleHabituelle, ETAGES } from "./jours.mjs";
 export function startEleve(api, eleveId, uid) {
   const $ = (i) => document.getElementById(i);
   const { esc, toast } = api;
@@ -38,10 +40,37 @@ export function startEleve(api, eleveId, uid) {
     if (p.h >= p.c) return `<div class="verdict ok"><b>✅ Tu as déjà tes ${p.c} h : tu peux passer ton grade !</b><br>Le stage te fera encore progresser. Parles-en à Seb.</div>`;
     if (p.ok) return `<div class="verdict ok"><b>🥋 ${ins ? "Avec ce stage" : "Viens au stage"} : +${p.add} h, tu atteins tes ${p.c} h et tu peux passer ton grade !</b><br>Tu as ${r(p.h)} h, il ne t'en manque que ${r(p.c - p.h)}.${small}</div>`;
     return `<div class="verdict no"><b>💪 ${ins ? "Avec ce stage" : "Viens au stage"} : +${p.add} h d'un coup vers ton grade !</b><br>Tu passes de ${r(p.h)} h à ${p.t} h sur ${p.c} h. Plus que ${r(p.c - p.t)} h ensuite.${small}</div>`; };
+  // Prochain cours : l'élève répond en un toucher, Seb le voit sur son Accueil. Il peut changer d'avis en touchant l'autre bouton.
+  const cours = () => { const d = prochainCours(cfg, me.formule || "2"); return me.actif === false || !d || (me.inscription && me.inscription > d) ? null : d; };
+  const carteCours = () => {
+    const d = cours();
+    if (!d) return "";
+    const r = reponse(me, d), dans30 = iso(new Date(Date.now() + 30 * 864e5));
+    // Jours bloqués par Seb qui concernent cet élève : tous ceux d'ici au prochain cours, et le mois à venir.
+    const off = (cfg.annules || []).filter((x) => x >= today() && (x < d || x <= dans30) && jourPrevu(cfg, x, me.formule || "2")).sort();
+    // Jours bloqués d'affilée : une seule période (« du 15 juil. au 15 août »)
+    const pauses = [...new Set(off.map((x) => { let a = x, z = x; while (estBloque(cfg, plusJours(a, -1))) a = plusJours(a, -1); while (estBloque(cfg, plusJours(z, 1))) z = plusJours(z, 1);
+      return (a === z ? esc(fds(x)) : `du ${esc(fds(a))} au ${esc(fds(z))}`) + (cfg.raisons?.[x] ? ` (${esc(cfg.raisons[x].toLowerCase())})` : ""); }))];
+    const h = (t) => String(t || "").replace(":", "h"), plus = enPlus(cfg, d) ? cfg.ajouts[d] : null;
+    const sl = salle(cfg, d), sh = salleHabituelle(cfg, d);
+    return `<section class="card" style="margin-bottom:14px"><h3>Prochain cours : ${esc(fds(d))}${d === today() ? " (aujourd'hui)" : ""}</h3>
+      ${sl ? `<p style="margin:0 0 8px">Salle <b>${esc(sl)}</b>${ETAGES[sl] ? ` (${ETAGES[sl]})` : ""}${sh && sl !== sh ? ` <b class="warn">au lieu de ${esc(sh)}</b>` : ""}</p>` : ""}
+      ${plus ? `<p class="small" style="margin:6px 0 0"><b>Cours en plus, de ${esc(h(plus.de))} à ${esc(h(plus.a))}.</b></p>` : ""}
+      ${off.length ? `<p class="small warn" style="margin:6px 0 0"><b>Pas de cours ${pauses.join(", ")}.</b></p>` : ""}
+      <div class="vbtns"><button type="button" data-vient="1" data-d="${d}" class="${r === true ? "oui" : ""}" aria-pressed="${r === true}">✓ Je viens</button><button type="button" data-vient="0" data-d="${d}" class="${r === false ? "non" : ""}" aria-pressed="${r === false}">✗ Je ne viens pas</button></div>
+      <p class="small mute" style="margin:0">${r === null ? "Touche ta réponse, Seb la voit tout de suite." : "C'est noté, Seb le voit. Tu peux encore changer d'avis."}</p></section>`;
+  };
+  // Pourcentages entiers dont la somme fait toujours 100 (les plus grands restes sont arrondis vers le haut).
+  const parts = (l) => {
+    const tot = l.reduce((a, b) => a + b, 0), ex = l.map((v) => (v / tot) * 100), out = ex.map(Math.floor);
+    ex.map((v, i) => [v - out[i], i]).sort((a, b) => b[0] - a[0]).slice(0, 100 - out.reduce((a, b) => a + b, 0)).forEach(([, i]) => out[i]++);
+    return out;
+  };
   V.accueil = () => {
-    const s = me.suivi || {}, th = Object.entries(s.themes || {}).sort((a, b) => b[1] - a[1]), tm = Math.max(1, ...th.map((x) => x[1]));
+    const s = me.suivi || {}, th = Object.entries(s.themes || {}).sort((a, b) => b[1] - a[1]).filter((x) => x[1] > 0), pc = parts(th.map((x) => x[1]));
     const last = Object.values(msgs).filter((m) => m.de !== "eleve" && !m.efface).sort((a, b) => ((a.cree || a.date) < (b.cree || b.date) ? 1 : -1))[0];
     return `<div class="bar"><h2>Bonjour ${esc(me.prenom || "")}</h2></div>
+    ${carteCours()}
     ${(() => { const h = Number(s.heures) || 0, c = Number(s.cible) || 90, ns = Object.values(stages).filter((x) => x.date >= today()).sort((a, b) => (a.date < b.date ? -1 : 1))[0], p = ns && h < c ? proj(ns) : null, r = (x) => Math.round(x * 10) / 10;
       return `<div class="card"><p style="margin:0 0 6px"><b>${gname(me.grade || 0)}</b>${(() => { const n = suivant(listeGrades(cfg), me.grade); return n ? ` · vers le ${esc(n.nom)}` : ""; })()}</p>
       ${gauge(h, c, p ? p.add : 0)}
@@ -52,7 +81,7 @@ export function startEleve(api, eleveId, uid) {
       return l.length ? `<a href="#programme" class="stline" style="margin:0 0 14px">📖 ${l.join(" · ")} ›</a>` : ""; })()}
     ${me.objectif ? `<p class="note"><b>Mon prochain objectif :</b> ${esc(me.objectif)}</p>` : ""}
     ${last ? `<div class="card msgc ${last.lu ? "lu" : ""}" style="margin:14px 0"><p class="small mute" style="margin:0">${esc(fds(last.date))} · ${esc(last.type || "Message")} de Seb</p><p style="white-space:pre-wrap">${esc(last.texte)}</p><a href="#messages">Voir tous les messages</a></div>` : ""}
-    <div class="cols"><div class="card"><h3>Thèmes travaillés</h3>${th.length ? th.map(([k, v]) => `<div class="row"><span>${esc(k)}</span><div class="pr g"><i style="width:${(v / tm) * 100}%"></i></div><em>${Number(v)} h</em></div>`).join("") : '<p class="mute small">Pas encore de cours enregistré.</p>'}</div>
+    <div class="cols"><div class="card"><h3>Ce que j'ai travaillé</h3>${th.length ? `<p class="small mute" style="margin:4px 0 0">Part de chaque catégorie dans les cours où tu étais présent.</p>${th.map(([k, v], i) => `<div class="row cat"><span>${esc(k)}</span><div class="pr g"><i style="width:${pc[i]}%"></i></div><em>${pc[i] || "< 1"} %<small>${String(Number(v)).replace(".", ",")} h</small></em></div>`).join("")}` : '<p class="mute small">Tes statistiques apparaîtront ici quand Seb aura noté le contenu de tes cours.</p>'}</div>
     <div class="card"><h3>Mes derniers cours</h3>${(s.historique || []).length ? `<ul class="list">${s.historique.map((h) => `<li>${esc(fds(h.date))} : <span class="${SC[h.s] || ""}">${SL[h.s] || ""}</span>${(h.t || []).length ? `<br><span class="small mute">${h.t.map(esc).join(", ")}</span>` : ""}</li>`).join("")}</ul>` : '<p class="mute small">Aucun cours.</p>'}
     <p class="small mute">Cours : ${esc(cfg.horaire || "lundi et jeudi, 20h00 – 22h00")}</p></div></div>
     ${parcours()}`;
@@ -60,13 +89,13 @@ export function startEleve(api, eleveId, uid) {
   /* ---------- Mon programme : à revoir à la maison + techniques du prochain grade ---------- */
   const niv = (t) => Number(t.grade) || 0;
   const acquis = (t) => (me.techniquesAcquises || []).includes(t.id);
-  const revoir = () => (me.suivi?.revoir?.t || []).map((id) => techs[id]).filter(Boolean);
+  const revoir = () => (me.suivi?.revoir?.t || []).map((id) => techs[id]).filter((t) => t && !t.retiree);
   // Le grade ne bloque rien : la liste est un repère, et une technique validée au-dessus du niveau reste affichée.
   // Tant que Seb n'a pas validé les niveaux (cfg.programmeVisible), l'élève ne voit que les techniques déjà cochées ; le prof voit tout dans l'aperçu.
   const prog = () => {
     const l = listeGrades(cfg), next = suivant(l, me.grade), cap = niveauVise(l, me.grade), visible = !!next && (!!cfg.programmeVisible || !!api.apercu);
-    const all = Object.values(techs).sort((a, b) => niv(a) - niv(b) || String(a.nom).localeCompare(String(b.nom))), need = all.filter((t) => niv(t) === cap);
-    return { next, visible, need, avant: visible ? all.filter((t) => niv(t) < cap && !acquis(t)) : [], autres: all.filter((t) => acquis(t) && !(visible && niv(t) === cap)) };
+    const all = Object.values(techs).sort((a, b) => niv(a) - niv(b) || String(a.nom).localeCompare(String(b.nom))), need = all.filter((t) => !t.retiree && niv(t) === cap);
+    return { next, visible, need, avant: visible ? all.filter((t) => !t.retiree && niv(t) < cap && !acquis(t)) : [], autres: all.filter((t) => acquis(t) && !(visible && need.includes(t))) };
   };
   const tli = (t, coche = true) => `<li>${coche ? `<span class="tck ${acquis(t) ? "on" : ""}" role="img" aria-label="${acquis(t) ? "Validée par Seb" : "Pas encore validée"}">${acquis(t) ? "✓" : ""}</span>` : ""}<div><b>${esc(t.nom)}</b>${t.description ? `<p class="small mute">${esc(t.description)}</p>` : ""}${okUrl(t.video) ? `<a class="btn" href="${esc(t.video)}" target="_blank" rel="noopener">▶ Voir la vidéo</a>` : ""}</div></li>`;
   const tul = (l, coche) => `<ul class="tlist">${l.map((t) => tli(t, coche)).join("")}</ul>`;
@@ -233,6 +262,14 @@ export function startEleve(api, eleveId, uid) {
     // Prévient Seb (Accueil + notification), surtout s'il doit rembourser.
     api.add("messages", { eleveId, de: "eleve", type: "Commande annulée", texte: `${c.article}${c.taille ? " · taille " + c.taille : ""}${c.paye ? "\nDéjà payée : à rembourser" + ((Number(c.prix) || 0) ? " (" + eur((Number(c.prix) || 0) * (Number(c.quantite) || 1)) + ")" : "") : ""}`, date: today(), lu: false, cree: new Date().toISOString(), uid });
     toast("Commande annulée, Seb est prévenu");
+  });
+  document.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-vient]");
+    if (!b) return;
+    const vient = b.dataset.vient === "1";
+    if (reponse(me, b.dataset.d) === vient) return;
+    api.update("eleves", eleveId, { reponse: { date: b.dataset.d, vient, maj: new Date().toISOString() } });
+    toast(vient ? "C'est noté, à bientôt au cours !" : "C'est noté, Seb est au courant");
   });
   document.addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-st]");

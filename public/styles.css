@@ -17,6 +17,7 @@ button{cursor:pointer;border:0;border-radius:8px;min-height:44px;padding:0 16px;
 button.p{background:var(--red);color:#fff;border-color:var(--red)}
 button.s{min-height:34px;padding:0 10px;font-size:14px}
 button.x{background:none;border:0}
+button:disabled{opacity:.45;cursor:not-allowed}
 label{display:block;font-size:14px;color:var(--mute);font-weight:500}
 label>input,label>select,label>textarea{margin-top:4px;color:var(--ink)}
 .scroll{overflow-x:auto}
@@ -104,6 +105,27 @@ dialog::backdrop{background:#0009}
 .qbar{position:sticky;bottom:0;display:flex;gap:10px;align-items:center;margin:16px -16px -80px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
 .qbar .qcnt{flex:1;text-align:center}.qbar button{min-height:48px}
 
+/* Calendrier de la semaine (Cours & appel) */
+.kw{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}.kw h3{font-size:24px}
+.ks{display:grid;gap:8px;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+.kj{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-height:100px;padding:10px 12px;border-radius:10px;font-size:15px;line-height:1.25;color:var(--mute)}
+.kj .ksal{justify-self:start;align-self:flex-start;width:max-content;font-size:13px;font-weight:600;line-height:1.4;white-space:nowrap}.kj .ksal.chg{padding:0 6px;border-radius:6px;background:var(--gold);color:light-dark(#fff,#1b1516)}
+.ksc{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.kj b{font-size:26px;line-height:1.1}
+.kj.fait{background:light-dark(#e2f3e8,#163020);color:light-dark(#14582c,#8fe0ae)}
+.kj.blq{background:light-dark(#f6e7c6,#3a2e12);color:light-dark(#6d4b00,#f0cf85)}
+.kj.pret{background:var(--redbg);border-color:var(--redbg);color:#fff}
+.kj.todo{background:var(--bg);border-color:var(--red);color:var(--red)}
+.kj.stg{background:#1f4e79;border-color:#1f4e79;color:#fff}
+.kj.auj{box-shadow:0 0 0 3px var(--ink)}
+.kg{display:grid;gap:12px;margin-top:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.kc{display:flex;flex-direction:column;gap:8px}.kc p{margin:0}.kc h4{margin:0;font-size:18px}.kc h4 .mute{font-weight:500}.kc .kb{margin-top:auto}
+.kc.stg{border-color:light-dark(#1f4e79,#6fa8dc)}.kc.stg h4{color:light-dark(#1f4e79,#8fc1ee)}
+.kth{list-style:none;margin:0;padding:0}.kth li{display:flex;justify-content:space-between;gap:8px}
+.hchip.kp{border-color:transparent;background:light-dark(#e2f3e8,#163020);color:light-dark(#14582c,#8fe0ae);font-weight:600}
+.kf{border:1px solid var(--line);border-radius:10px;padding:12px;margin:0;display:grid;gap:12px}
+@media(max-width:700px){.kbar button{flex:1 1 auto}.ks{grid-template-columns:repeat(3,minmax(0,1fr))}.kj{min-height:90px;padding:8px 10px}}
+
 /* Accueil téléphone */
 .hgrid{display:grid;gap:14px;max-width:760px;margin:auto}
 .hcard{padding:16px}.hcard h3{margin:0 0 8px}.hcard h4{margin:6px 0;font-size:15px}
@@ -154,3 +176,13 @@ a.btn.p{background:var(--red);color:#fff;border-color:var(--red)}
 .tck{width:26px;height:26px;flex:none;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-weight:700;font-size:15px}
 .tck.on{background:var(--ok);border-color:var(--ok);color:#fff}
 details.card summary{cursor:pointer;min-height:28px}
+
+/* Je viens / Je ne viens pas */
+.vbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 6px}
+.vbtns button{min-height:54px;font-size:17px;padding:0 8px;background:var(--bg)}
+.vbtns .oui{background:var(--ok);border-color:var(--ok);color:light-dark(#fff,#10240f)}.vbtns .non{background:var(--warn);border-color:var(--warn);color:light-dark(#fff,#2a1600)}
+.hrep{margin:0 0 4px;font-weight:600;font-size:15px}
+.happel{display:block;max-width:760px;margin:0 auto 16px;font-size:18px;min-height:56px}
+/* Statistiques de l'élève : part de chaque catégorie */
+.row.cat{grid-template-columns:minmax(0,8.5em) minmax(0,1fr) 3.6em}
+.row.cat em small{display:block;font-weight:400;font-size:12px;color:var(--mute)}
