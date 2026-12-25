@@ -1,5 +1,5 @@
 // Espace professeur : porté du prototype. Les données passent par Firestore (api), qui garde les modifications hors ligne et synchronise tout seul.
-import { listeGrades, trouve, nomGrade, suivant } from "./grades.js";
+import { listeGrades, trouve, nomGrade, suivant, niveauVise } from "./grades.js";
 import { prochainCours, reponse } from "./presence.js";
 import { jourPrevu, estBloque, enPlus, SALLES, ETAGES, salleDuJour, CHEZ, nomLieu } from "./jours.mjs";
 import { DUREES, etatPrive, quandPrive } from "./prive.js";
@@ -67,12 +67,22 @@ function boot(){
 /* Résumé de progression recopié dans la fiche, pour que l'élève le voie dans son espace */
 let lastSync={};
 function syncSuivi(){if(loaded.size<COLS.length)return;
- vals("eleves").forEach(e=>{const s=stat(e);const su={total:s.tot,heures:s.h,heuresStage:s.hs,cible:s.cible,pct:s.pct,assiduite:s.ass,derniere:s.last||"",historique:s.hist.slice(0,6).map(h=>({date:h.date,s:h.s,t:(S.cours[h.id]?.programmes?.[e.id]?.t||[]).map(id=>S.techniques[id]?.nom).filter(Boolean)})),themes:Object.fromEntries(Object.entries(s.th).map(([k,v])=>[cnom(k),Math.round(v/6)/10]))};
-  const j=JSON.stringify(su);if(j!==JSON.stringify(e.suivi||null)&&lastSync[e.id]!==j){lastSync[e.id]=j;api.update("eleves",e.id,{suivi:su})}
+ vals("eleves").forEach(e=>{const s=stat(e);const su={total:s.tot,heures:s.h,heuresStage:s.hs,cible:s.cible,pct:s.pct,assiduite:s.ass,derniere:s.last||"",seances:seancesDe(e),revoir:aRevoir(e)};
+  const j=stable(su);if(j!==stable(e.suivi||null)&&lastSync[e.id]!==j){lastSync[e.id]=j;api.update("eleves",e.id,{suivi:su})}
   // Passeport : page publique du parcours (sans coordonnées ni infos médicales), ouverte par le QR code.
   if(!e.passeport){if(!lastSync["p_"+e.id]){lastSync["p_"+e.id]="1";api.update("eleves",e.id,{passeport:ptoken()})}return}
   const pd=passData(e,s),pj=JSON.stringify(pd),old=S.passeports[e.passeport];
   if(lastSync["pp_"+e.id]!==pj&&(!old||JSON.stringify({...old,id:undefined,maj:undefined})!==JSON.stringify({...pd,maj:undefined}))){lastSync["pp_"+e.id]=pj;api.set("passeports",e.passeport,pd)}})}
+// « À revoir à la maison » : techniques du dernier cours suivi par l'élève où des techniques sont notées (son programme à lui, sinon celles du cours).
+function aRevoir(e){const c=coursFaits().filter(x=>x.presences?.[e.id]==="P"&&techDe(x,e).length).pop();return c?{date:c.date,t:techDe(c,e)}:null}
+const techDe=(c,e)=>{const p=c.programmes?.[e.id]?.t||[];return(p.length?p:c.techniques||[]).filter(id=>S.techniques[id])};
+/* Les cours de l'élève, pour ses statistiques (voir stats.js). Si son programme diffère de celui du cours, le temps par catégorie est calculé sur le sien.
+   Limité aux 400 derniers cours (environ 4 ans) pour garder une fiche légère. */
+function seancesDe(e){return coursFaits().filter(c=>c.presences?.[e.id]).slice(-400).map(c=>{const s=c.presences[e.id],o={d:c.date,s};if(s!=="P")return o;
+ const du=Number(c.duree)||120,t=techDe(c,e),co=(c.techniques||[]).filter(id=>S.techniques[id]),perso=t.length!==co.length||t.some(id=>!co.includes(id));
+ return{...o,h:Math.round(du/6)/10,t,m:Object.fromEntries(Object.entries(perso?themesDe(t,du):tempsPar(c)).filter(([,v])=>Number(v)>0).map(([k,v])=>[k,Number(v)]))}})}
+/* Comparaison sans tenir compte de l'ordre des champs : Firestore peut les rendre dans un autre ordre. */
+const stable=v=>JSON.stringify(v,(k,x)=>x&&typeof x==="object"&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).sort(([a],[b])=>a<b?-1:1)):x);
 const ptoken=()=>{const c="abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";return [...crypto.getRandomValues(new Uint32Array(22))].map(x=>c[x%c.length]).join("")};
 function passData(e,s){const cf=coursFaits(),c=cfg();let coursH=0;cf.forEach(x=>{if(x.presences?.[e.id]==="P")coursH+=(Number(x.duree)||120)/60});
  const st=vals("stages").filter(x=>x.date<=today()&&(x.presents||[]).includes(e.id)).sort((a,b)=>a.date<b.date?-1:1).map(x=>({date:x.date,titre:x.titre||"",heures:Number(x.heures)||Number(c.heuresStage)||5}));
@@ -82,6 +92,8 @@ function passData(e,s){const cf=coursFaits(),c=cfg();let coursH=0;cf.forEach(x=>
   assiduite:s.ass,stages:st,grades:(e.historiqueGrades||[]).map(x=>({date:x.date,grade:Number(x.grade)||0,nom:gnom(x.grade)})).sort((a,b)=>a.date<b.date?-1:1),maj:today()}}
 /* ---------- Calculs ---------- */
 const coursFaits=()=>vals("cours").filter(c=>c.statut==="fait").sort((a,b)=>a.date<b.date?-1:1);
+/* Minutes par catégorie d'un cours. Si le temps n'est pas réparti mais que des techniques sont notées, la durée est partagée entre leurs catégories. */
+const tempsPar=x=>{const t=(x.techniques||[]).filter(id=>S.techniques[id]);return t.length&&!Object.values(x.themes||{}).some(v=>Number(v)>0)?themesDe(t,Number(x.duree)||120):x.themes||{}};
 function stat(e,days=90){
  const cf=coursFaits(),c=cfg();
  const since=e.dernierPassage||e.inscription||"0000";
@@ -97,7 +109,7 @@ function stat(e,days=90){
  if(f==="1"){const ws=new Set(all.map(x=>wk(x.date))),wp=new Set(all.filter(x=>x.presences?.[e.id]==="P").map(x=>wk(x.date)));ass=ws.size?Math.round(wp.size/ws.size*100):null}
  const hist=cf.filter(x=>x.presences?.[e.id]).slice(-8).reverse().map(x=>({date:x.date,s:x.presences[e.id],id:x.id}));
  const last=cf.filter(x=>x.presences?.[e.id]==="P").pop();
- const th={};cf.forEach(x=>{if(x.presences?.[e.id]==="P")Object.entries(x.themes||{}).forEach(([k,v])=>th[k]=(th[k]||0)+Number(v||0))});
+ const th={};cf.forEach(x=>{if(x.presences?.[e.id]==="P")Object.entries(tempsPar(x)).forEach(([k,v])=>th[k]=(th[k]||0)+Number(v||0))});
  // Total depuis le début : heures d'avant l'appli (ou, si non remplies et aucun passage fait dans l'appli, les heures reprises du grade en cours) + tout ce qui est noté dans l'appli.
  let tot=Number(e.heuresTotalesAvant)||(!(e.historiqueGrades||[]).length?Number(e.heuresInitiales)||0:0);cf.forEach(x=>{if(x.presences?.[e.id]==="P")tot+=(Number(x.duree)||120)/60});vals("stages").forEach(x=>{if(x.date<=today()&&(x.presents||[]).includes(e.id))tot+=Number(x.heures)||Number(c.heuresStage)||5});
  return{h:Math.round(h*10)/10,tot:Math.round(tot*10)/10,hs,cible,pct:Math.min(100,Math.round(h/cible*100)),ass,p,ex,n:per.length,hist,last:last?.date,th}}
@@ -223,7 +235,7 @@ const DEFAULT_TECH=[["Formes","1re forme : Siu Nim Tao",1],["Formes","2e forme :
  ["Sparring","Sparring léger contrôlé",2],["Sparring","Sparring avec contraintes (Chi Sao vers frappe)",3],["Sparring","Sparring libre",5],
  ["Jambes et armes","Coups de pied bas",5],["Jambes et armes","Bâton long (Luk Dim Boon Kwun)",10],["Jambes et armes","Couteaux papillons (Baat Jaam Dao)",12]];
 const lv=t=>Number(t.grade)||0;
-const capG=g=>gnext(g)?.niveau??(trouve(GL(),g)?.niveau??(Number(g)||0))+1; // on travaille jusqu'au niveau du grade suivant
+const capG=g=>niveauVise(GL(),g); // on travaille jusqu'au niveau du grade suivant
 /* niveau réel d'un élève : son grade + 1, ou plus si Seb l'a relevé (expérience dans d'autres arts martiaux) */
 const capE=e=>Math.max(capG(e?.grade),Number(e?.niveauPratique)||0);
 const okE=(e,t)=>lv(t)<=capE(e)||(e?.debloque||[]).includes(t.categorie);
@@ -281,8 +293,9 @@ TV.liste=()=>{const t=techs().filter(x=>!tc||x.categorie===tc).sort((a,b)=>lv(a)
  <div class="chips">${catL().map(c=>`<button type="button" class="chip" data-a="editCat" data-id="${esc(c.id)}">${esc(c.nom)} <span class="small">(${nb[c.id]||0})</span></button>`).join("")}</div>
  <div class="bar" style="margin:12px 0 0"><button type="button" class="p" data-a="newCat">+ Nouvelle catégorie</button></div></div>
  <div class="bar"><select id="tc" aria-label="Catégorie"><option value="">Toutes les catégories</option>${catL().map(c=>`<option value="${esc(c.id)}" ${tc===c.id?"selected":""}>${esc(c.nom)}</option>`).join("")}</select><button class="p" data-a="newTech">+ Technique</button></div>
+ <div class="note small" style="margin-bottom:14px">${cfg().programmeVisible?`<p style="margin:0 0 8px"><b class="ok">✓ Les élèves voient ce programme.</b> Chacun voit les techniques de son prochain grade, avec celles que vous avez cochées dans sa fiche.</p><button type="button" class="s" data-a="progVis" data-v="">Cacher aux élèves</button>`:`<p style="margin:0 0 8px"><b>Les élèves ne voient pas encore ce programme.</b> Vérifiez les niveaux ci-dessous, puis montrez-le : chacun verra les techniques de son prochain grade.</p><button type="button" class="p" data-a="progVis" data-v="1">Les niveaux sont bons : montrer aux élèves</button>`}</div>
  <p class="small mute">Le niveau est le grade à partir duquel on peut travailler la technique (un élève va jusqu'au grade suivant). Changez-le directement dans la liste.</p>
- <table class="stack"><thead><tr><th>Technique</th><th>Catégorie</th><th>Niveau</th><th>Travaillée</th></tr></thead><tbody>${t.map(x=>`<tr><td><a href="#" data-a="editTech" data-id="${esc(x.id)}"><b>${esc(x.nom)}</b></a><div class="small mute">${esc(x.description||"")}</div></td><td>${esc(cnom(x.categorie))}</td><td><select data-tlv="${esc(x.id)}" aria-label="Niveau" style="width:auto">${niveaux().map(g=>`<option value="${g}" ${lv(x)===g?"selected":""}>niveau ${g}</option>`).join("")}</select></td><td>${used[x.id]||0} cours</td></tr>`).join("")}</tbody></table>
+ <table class="stack"><thead><tr><th>Technique</th><th>Catégorie</th><th>Niveau</th><th>Travaillée</th></tr></thead><tbody>${t.map(x=>`<tr><td><a href="#" data-a="editTech" data-id="${esc(x.id)}"><b>${esc(x.nom)}</b></a>${okUrl(x.video)?' <span title="Vidéo ajoutée">🎬</span>':""}<div class="small mute">${esc(x.description||"")}</div></td><td>${esc(cnom(x.categorie))}</td><td><select data-tlv="${esc(x.id)}" aria-label="Niveau" style="width:auto">${niveaux().map(g=>`<option value="${g}" ${lv(x)===g?"selected":""}>niveau ${g}</option>`).join("")}</select></td><td>${used[x.id]||0} cours</td></tr>`).join("")}</tbody></table>
  ${ret.length?`<details style="margin-top:16px"><summary style="cursor:pointer;min-height:36px">Techniques retirées (${ret.length})</summary>${ret.map(x=>`<div class="bar" style="margin:6px 0"><span style="flex:1">${esc(x.nom)}</span><button type="button" class="s" data-a="remetTech" data-id="${esc(x.id)}">Remettre</button></div>`).join("")}</details>`:""}`};
 
 V.materiel=()=>{
@@ -514,8 +527,9 @@ const nivOpts=n=>niveaux().map(g=>`<option value="${g}" ${n===g?"selected":""}>$
 function techM(id,cat){const t=id?S.techniques[id]:{categorie:cat||(tsub==="liste"&&tc)||cats()[0],grade:1};if(!t)return;
  openM(`<form method="dialog">${head(id?esc(t.nom):"Nouvelle technique")}<div class="mb"><label>Nom<input id="t_nom" value="${esc(t.nom)}" placeholder="Ex. Siu Nim Tao, 1re section"></label>
  <div class="f2"><label>Catégorie<select id="t_cat">${catL().map(c=>`<option value="${esc(c.id)}" ${t.categorie===c.id?"selected":""}>${esc(c.nom)}</option>`).join("")}<option value="${NEUF}">+ Nouvelle catégorie…</option></select></label><label id="t_ncl" hidden>Nom de la nouvelle catégorie<input id="t_nc" placeholder="Ex. Lat Sao"></label><label>Grade où elle est exigée<select id="t_gr">${nivOpts(lv(t))}</select></label></div>
- <label>Description / points clés<textarea id="t_desc">${esc(t.description)}</textarea></label>
- <label>Lien vidéo privé (facultatif)<input id="t_url" type="url" value="${esc(t.video)}" placeholder="https://…"></label>
+ <label>Courte explication / points clés (visible par les élèves)<textarea id="t_desc">${esc(t.description)}</textarea></label>
+ <label>Lien vers une vidéo, Facebook par exemple (facultatif, visible par les élèves)<input id="t_url" type="url" value="${esc(t.video)}" placeholder="https://www.facebook.com/…"></label>
+ <p class="small mute" style="margin:-8px 0 0">Sur Facebook : Partager, puis Copier le lien. Si la vidéo est dans un groupe privé, seuls les membres du groupe pourront la voir.</p>
  ${t.video&&/^https:\/\//.test(t.video)?`<a href="${esc(t.video)}" target="_blank" rel="noopener">Ouvrir la vidéo</a>`:""}
  </div><div class="mf">${id?`<button type="button" data-a="retTech" data-id="${esc(id)}">Retirer</button>`:""}<span class="sp"></span><button type="button" data-a="close">Annuler</button><button class="p" data-a="saveTechnique" data-id="${esc(id||"")}">Enregistrer</button></div></form>`,{t:"tech",id})}
 
@@ -679,9 +693,9 @@ const A={
   const o={...(c||{titre:"Cours collectif",duree:dur}),date,techniques:u,programmes:prog,themes:themesDe(u,dur),presences:pres};o.statut=Object.keys(pres).length&&date<=today()?"fait":"prévu";if(c)o.id=c.id;
   await save("cours",o);toast("Programme enregistré dans "+Object.keys(prog).length+" fiche(s)");P.sel=[];P.per=null;P.mode="";P.grp=[];render()},
  newTech:d=>techM(null,d.cat),editTech:d=>techM(d.id),
- async saveTechnique(d){if(!fv("t_nom")){toast("Indiquez un nom");return}const u=fv("t_url");
+ async saveTechnique(d){if(!fv("t_nom")){toast("Indiquez un nom");return}const u=fv("t_url");if(u&&!okUrl(u)){toast("Le lien doit commencer par https://");return}
   const c=fv("t_cat")===NEUF?await ajouteCat(fv("t_nc")):catL().find(x=>x.id===fv("t_cat"));if(!c)return;
-  const id=await save("techniques",{...(d.id?S.techniques[d.id]:{}),...(d.id?{id:d.id}:{}),nom:d.id?fv("t_nom"):detail(c,fv("t_nom")),categorie:c.id,grade:Number(fv("t_gr")),description:fv("t_desc"),video:/^https:\/\//.test(u)?u:""});if(!d.id)coche([id]);closeM();render();toast("Technique enregistrée")},
+  const id=await save("techniques",{...(d.id?S.techniques[d.id]:{}),...(d.id?{id:d.id}:{}),nom:d.id?fv("t_nom"):detail(c,fv("t_nom")),categorie:c.id,grade:Number(fv("t_gr")),description:fv("t_desc"),video:u});if(!d.id)coche([id]);closeM();render();toast("Technique enregistrée")},
  retTech:d=>retM(d.id),
  async retTechOk(d){const t=S.techniques[d.id];if(!t)return;await save("techniques",{...t,retiree:true});
   P.sel=P.sel.filter(x=>x!==d.id);Object.values(P.per||{}).forEach(p=>p.t=p.t.filter(x=>x!==d.id));closeM();render();toast("Technique retirée")},
@@ -700,6 +714,8 @@ const A={
  async delCat(d){const l=catL(),n=techs().filter(t=>t.categorie===d.id).length;
   if(n){toast(`Impossible : elle contient encore ${n} technique${n>1?"s":""}`);return}if(l.length<2){toast("Gardez au moins une catégorie");return}
   if(await confirmM("Supprimer cette catégorie ?")&&await saveCats(l.filter(c=>c.id!==d.id))){if(tc===d.id)tc="";closeM();render();toast("Catégorie supprimée")}},
+ async progVis(d){if(!S.config.club&&!loaded.has("config")){toast("Réglages pas encore chargés, réessayez dans un instant");return}
+  await save("config",{...(S.config.club||{}),id:"club",programmeVisible:!!d.v});toast(d.v?"Les élèves voient le programme":"Programme caché aux élèves")},
  newGrade:()=>gradeM(null),editGrade:d=>gradeM(Number(d.id)),
  async saveGrade(d){const l=GL(),neu=d.id==="",id=neu?newGid(l):Number(d.id),nm=fv("r_nom").replace(/\s+/g," "),h=Number(fv("r_h"));
   if(!nm){toast("Indiquez le nom du grade");return}if(!(h>0)){toast("Indiquez les heures");return}

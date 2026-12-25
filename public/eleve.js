@@ -1,6 +1,7 @@
-// Espace élève : progression, messages de Seb, demandes, stages et coordonnées.
-import { listeGrades, nomGrade, suivant } from "./grades.js";
+// Espace élève : progression, programme (techniques), parcours, messages de Seb, demandes, stages et coordonnées.
+import { listeGrades, nomGrade, suivant, niveauVise } from "./grades.js";
 import { prochainCours, reponse } from "./presence.js";
+import { carteHeures, carteTravail, carteOublis, carteMois, cartePresences, carteTotaux, texteDemande } from "./stats.js";
 import { etatPrive, quandPrive } from "./prive.js";
 import { jourPrevu, estBloque, enPlus, plusJours, salle, salleHabituelle, nomLieu, ETAGES } from "./jours.mjs";
 export function startEleve(api, eleveId, uid) {
@@ -15,18 +16,18 @@ export function startEleve(api, eleveId, uid) {
   const fd = (s) => { const d = pd(s); return d ? `${d.getDate()} ${MOIS[d.getMonth()]} ${d.getFullYear()}` : "—"; };
   const fds = (s) => { const d = pd(s); return d ? `${JOURS[d.getDay()]} ${d.getDate()} ${MOIS[d.getMonth()]}` : "—"; };
   const gname = (g) => esc(nomGrade(listeGrades(cfg), g));
-  const SL = { P: "Présent", E: "Excusé", A: "Absent" }, SC = { P: "ok", E: "warn", A: "bad" };
 
-  let me = null, msgs = {}, stages = {}, cfg = {}, cmds = {}, prives = null;
+  let me = null, msgs = {}, stages = {}, cfg = {}, cmds = {}, techs = {}, prives = null;
   // Réponse en cours (id du message de Seb). Peut venir du bouton « Répondre » d'une notification.
   let repId = sessionStorage.getItem("wt-rep") || "";
   sessionStorage.removeItem("wt-rep");
-  $("nav").innerHTML = [["accueil", "Ma progression"], ["messages", "Messages"], ["stages", "Stages"], ["commandes", "Vêtements"], ["profil", "Mes coordonnées"]].map(([h, l]) => `<a href="#${h}">${l}</a>`).join("");
+  $("nav").innerHTML = [["accueil", "Ma progression"], ["programme", "Mon programme"], ["messages", "Messages"], ["stages", "Stages"], ["commandes", "Vêtements"], ["profil", "Mes coordonnées"]].map(([h, l]) => `<a href="#${h}">${l}</a>`).join("");
 
   api.watchDoc("eleves", eleveId, (d) => { me = d; render(); });
   api.watch("messages", (o) => { msgs = o; render(); }, api.query("messages", "eleveId", eleveId));
   api.watch("stages", (o) => { stages = o; render(); });
   api.watch("commandes", (o) => { cmds = o; render(); }, api.query("commandes", "eleveId", eleveId));
+  api.watch("techniques", (o) => { techs = o; render(); });
   api.watch("prives", (o) => { prives = o; render(); }, api.query("prives", "eleveId", eleveId));
   api.watchDoc("config", "club", (d) => { cfg = d || {}; render(); });
 
@@ -74,23 +75,61 @@ export function startEleve(api, eleveId, uid) {
     if (e === "accepte") return carte("Ton cours privé", `<p class="ok" style="margin:6px 0 0"><b>Confirmé</b></p>${moment()}<button type="button" class="x small mute" data-pv="retire" data-id="${id}">Je ne peux plus venir</button>`, "conf");
     return carte("Cours privé avec Seb", `<p style="margin:6px 0 10px">${e === "refuse" ? '<b class="warn">Pas possible pour le moment.</b>' : e === "annule" ? `<b class="warn">Seb a dû annuler${p.date ? ` le cours du ${esc(quandPrive(p))}` : ""}.</b>` : "Envie d'un cours rien que pour toi ? Seb te proposera un moment."}</p>${mot}<button type="button" class="hbtn" data-pv="demande">${e ? "Refaire une demande" : "Demander un cours privé"}</button>`);
   };
+  // Statistiques (stats.js) : période, case et jour choisis par l'élève.
+  let per = 90, cat = "", jour = "";
+  const seances = () => me.suivi?.seances || [];
+  const mesStages = () => Object.values(stages).filter((x) => x.date <= today() && (x.presents || []).includes(eleveId)).map((x) => ({ ...x, h: Number(x.heures) || Number(cfg.heuresStage) || 5 }));
+  const cnom = (id) => (cfg.categories || []).find((c) => c.id === id)?.nom || id;
   V.accueil = () => {
-    const s = me.suivi || {}, th = Object.entries(s.themes || {}).sort((a, b) => b[1] - a[1]), tm = Math.max(1, ...th.map((x) => x[1]));
+    const s = me.suivi || {}, st = { esc, seances: seances(), techs, msgs, cnom, per, sel: cat, jour, auj: today(), stages: mesStages(), horaire: cfg.horaire || "lundi et jeudi, 20h00 – 22h00" };
     const last = Object.values(msgs).filter((m) => m.de !== "eleve" && !m.efface && !m.priveId).sort((a, b) => ((a.cree || a.date) < (b.cree || b.date) ? 1 : -1))[0];
     return `<div class="bar"><h2>Bonjour ${esc(me.prenom || "")}</h2></div>
     ${aRepondre() ? cartePrive() : ""}${carteCours()}
-    ${(() => { const h = Number(s.heures) || 0, c = Number(s.cible) || 90, ns = Object.values(stages).filter((x) => x.date >= today()).sort((a, b) => (a.date < b.date ? -1 : 1))[0], p = ns && h < c ? proj(ns) : null, r = (x) => Math.round(x * 10) / 10;
-      return `<div class="card"><p style="margin:0 0 6px"><b>${gname(me.grade || 0)}</b>${(() => { const n = suivant(listeGrades(cfg), me.grade); return n ? ` · vers le ${esc(n.nom)}` : ""; })()}</p>
-      ${gauge(h, c, p ? p.add : 0)}
-      <p class="small" style="margin:4px 0">${r(Math.min(h, c))} h sur ${c} h${h >= c ? " : <b>tu peux passer ton grade !</b>" : `. Encore ${r(c - h)} h.`}${s.total ? ` · 🥋 ${Number(s.total)} h de pratique au total` : ""}</p>
-      ${p ? `<a href="#stages" class="stline ${p.ok ? "ok" : ""}">🥋 Stage ${esc(fds(ns.date))} : +${p.add} h ${p.ok ? "→ tu peux passer ton grade !" : `→ ${p.t} h sur ${c}`}${(ns.inscrits || []).includes(eleveId) ? " · inscrit ✓" : " · m'inscrire ›"}</a>` : ""}</div>`; })()}
+    ${(() => { const h = Number(s.heures) || 0, c = Number(s.cible) || 90, ns = Object.values(stages).filter((x) => x.date >= today()).sort((a, b) => (a.date < b.date ? -1 : 1))[0], p = ns && h < c ? proj(ns) : null;
+      return `${carteHeures({ esc, heures: h, cible: c, add: p ? p.add : 0, actuel: nomGrade(listeGrades(cfg), me.grade), suivant: suivant(listeGrades(cfg), me.grade)?.nom, duree: Number(cfg.duree) || 120 })}
+      ${p ? `<a href="#stages" class="stline ${p.ok ? "ok" : ""}">🥋 Stage ${esc(fds(ns.date))} : +${p.add} h ${p.ok ? "→ tu peux passer ton grade !" : `→ ${p.t} h sur ${c}`}${(ns.inscrits || []).includes(eleveId) ? " · inscrit ✓" : " · m'inscrire ›"}</a>` : ""}`; })()}
     <div style="margin-top:14px">${aRepondre() ? "" : cartePrive()}</div>
-    <div class="kpis" style="margin-top:14px"><div class="card kpi"><b>${s.assiduite == null ? "—" : Number(s.assiduite) + "%"}</b><span>présence sur 3 mois</span></div><div class="card kpi"><b>${esc(s.derniere ? fds(s.derniere) : "—")}</b><span>dernier cours</span></div></div>
+    ${(() => { const p = prog(), n = revoir().length, l = [p.visible && p.need.length ? `${p.need.filter(acquis).length} / ${p.need.length} techniques validées pour ton prochain grade` : "", n ? `${n} technique${n > 1 ? "s" : ""} à revoir à la maison` : ""].filter(Boolean);
+      return l.length ? `<a href="#programme" class="stline">📖 ${l.join(" · ")} ›</a>` : ""; })()}
     ${me.objectif ? `<p class="note"><b>Mon prochain objectif :</b> ${esc(me.objectif)}</p>` : ""}
     ${last ? `<div class="card msgc ${last.lu ? "lu" : ""}" style="margin:14px 0"><p class="small mute" style="margin:0">${esc(fds(last.date))} · ${esc(last.type || "Message")} de Seb</p><p style="white-space:pre-wrap">${esc(last.texte)}</p><a href="#messages">Voir tous les messages</a></div>` : ""}
-    <div class="cols"><div class="card"><h3>Thèmes travaillés</h3>${th.length ? th.map(([k, v]) => `<div class="row"><span>${esc(k)}</span><div class="pr g"><i style="width:${(v / tm) * 100}%"></i></div><em>${Number(v)} h</em></div>`).join("") : '<p class="mute small">Pas encore de cours enregistré.</p>'}</div>
-    <div class="card"><h3>Mes derniers cours</h3>${(s.historique || []).length ? `<ul class="list">${s.historique.map((h) => `<li>${esc(fds(h.date))} : <span class="${SC[h.s] || ""}">${SL[h.s] || ""}</span>${(h.t || []).length ? `<br><span class="small mute">${h.t.map(esc).join(", ")}</span>` : ""}</li>`).join("")}</ul>` : '<p class="mute small">Aucun cours.</p>'}
-    <p class="small mute">Cours : ${esc(cfg.horaire || "lundi et jeudi, 20h00 – 22h00")}</p></div></div>`;
+    ${carteTravail(st)}${carteOublis(st)}${carteMois(st)}${cartePresences(st)}
+    ${carteTotaux({ ...st, total: Number(s.total) || 0, avant: Number(me.heuresTotalesAvant) || 0 })}
+    ${parcours()}`;
+  };
+  /* ---------- Mon programme : à revoir à la maison + techniques du prochain grade ---------- */
+  const niv = (t) => Number(t.grade) || 0;
+  const acquis = (t) => (me.techniquesAcquises || []).includes(t.id);
+  const revoir = () => (me.suivi?.revoir?.t || []).map((id) => techs[id]).filter((t) => t && !t.retiree);
+  // Le grade ne bloque rien : la liste est un repère, et une technique validée au-dessus du niveau reste affichée.
+  // Tant que Seb n'a pas validé les niveaux (cfg.programmeVisible), l'élève ne voit que les techniques déjà cochées ; le prof voit tout dans l'aperçu.
+  const prog = () => {
+    const l = listeGrades(cfg), next = suivant(l, me.grade), cap = niveauVise(l, me.grade), visible = !!next && (!!cfg.programmeVisible || !!api.apercu);
+    const all = Object.values(techs).sort((a, b) => niv(a) - niv(b) || String(a.nom).localeCompare(String(b.nom))), need = all.filter((t) => !t.retiree && niv(t) === cap);
+    return { next, visible, need, avant: visible ? all.filter((t) => !t.retiree && niv(t) < cap && !acquis(t)) : [], autres: all.filter((t) => acquis(t) && !(visible && need.includes(t))) };
+  };
+  const tli = (t, coche = true) => `<li>${coche ? `<span class="tck ${acquis(t) ? "on" : ""}" role="img" aria-label="${acquis(t) ? "Validée par Seb" : "Pas encore validée"}">${acquis(t) ? "✓" : ""}</span>` : ""}<div><b>${esc(t.nom)}</b>${t.description ? `<p class="small mute">${esc(t.description)}</p>` : ""}${okUrl(t.video) ? `<a class="btn" href="${esc(t.video)}" target="_blank" rel="noopener">▶ Voir la vidéo</a>` : ""}</div></li>`;
+  const tul = (l, coche) => `<ul class="tlist">${l.map((t) => tli(t, coche)).join("")}</ul>`;
+  V.programme = () => {
+    const r = revoir(), p = prog(), n = p.need.filter(acquis).length;
+    return `<div class="bar"><h2>Mon programme</h2></div>
+    <div class="card" style="margin-bottom:14px"><h3>🏠 À revoir à la maison</h3>${r.length ? `<p class="small mute" style="margin:4px 0 0">Vu au cours du ${esc(fds(me.suivi.revoir.date))}</p>${tul(r, false)}` : '<p class="mute small">Les techniques de ton dernier cours apparaîtront ici quand Seb les aura notées.</p>'}</div>
+    <div class="card" style="margin-bottom:14px"><h3>🥋 ${p.next ? `Pour ton prochain grade : ${esc(p.next.nom)}` : "Mon prochain grade"}</h3>
+    ${api.apercu && p.next && !cfg.programmeVisible ? '<p class="note small">Cette liste n\'est pas encore visible par les élèves. Pour la montrer : Techniques, puis Liste &amp; niveaux.</p>' : ""}
+    ${!p.next ? '<p class="small">Tu as le dernier grade de la liste. Parles-en à Seb pour la suite.</p>' : !p.visible ? '<p class="mute small">Seb prépare la liste des techniques. Elle apparaîtra bientôt ici.</p>' : p.need.length ? `<p style="margin:6px 0"><b>${n} / ${p.need.length}</b> validée${n > 1 ? "s" : ""} par Seb</p><div class="pr g"><i style="width:${(n / p.need.length) * 100}%"></i></div>${tul(p.need)}` : '<p class="small">Pas de nouvelle technique pour ce grade : perfectionne celles que tu connais déjà.</p>'}
+    ${p.visible ? '<p class="small mute" style="margin:10px 0 0">Seb coche une technique quand tu la maîtrises. C\'est un repère : tu peux en travailler d\'autres avec lui.</p>' : ""}</div>
+    ${p.avant.length ? `<details class="card" style="margin-bottom:14px"><summary><b>Des grades précédents, pas encore cochées (${p.avant.length})</b></summary>${tul(p.avant)}</details>` : ""}
+    ${p.autres.length ? `<details class="card"><summary><b>${p.visible ? "Autres techniques" : "Techniques"} déjà validées (${p.autres.length})</b></summary>${tul(p.autres)}</details>` : ""}`;
+  };
+  // Mon parcours : inscription, passages de grade et stages dont Seb a validé la présence, du plus récent au plus ancien.
+  const parcours = () => {
+    const h = (me.historiqueGrades || []).filter((x) => x.date).map((x) => ({ date: x.date, ic: "🏅", t: gname(x.grade), s: "Passage de grade", o: 2 }));
+    // Grade noté directement dans la fiche, sans passage enregistré dans l'appli.
+    if (me.dernierPassage && !h.some((x) => x.date === me.dernierPassage)) h.push({ date: me.dernierPassage, ic: "🏅", t: gname(me.grade), s: "Passage de grade", o: 2 });
+    mesStages().forEach((x) => h.push({ date: x.date, ic: "🥋", t: esc(x.titre || "Stage"), s: `Stage · +${x.h} h`, o: 1 }));
+    if (me.inscription) h.push({ date: me.inscription, ic: "👋", t: "Inscription au club", s: "", o: 0 });
+    h.sort((a, b) => (a.date === b.date ? b.o - a.o : a.date < b.date ? 1 : -1));
+    return `<div class="card" style="margin-top:22px"><h3>Mon parcours</h3>${h.length ? `<ul class="tlist">${h.map((x) => `<li><span aria-hidden="true">${x.ic}</span><div><b>${x.t}</b><p class="small mute">${esc(fd(x.date))}${x.s ? " · " + x.s : ""}</p></div></li>`).join("")}</ul>` : '<p class="mute small">Tes grades et tes stages apparaîtront ici.</p>'}</div>`;
   };
   V.messages = () => {
     const m = Object.values(msgs).filter((x) => !x.efface).sort((a, b) => ((a.cree || a.date) < (b.cree || b.date) ? 1 : -1));
@@ -167,6 +206,26 @@ export function startEleve(api, eleveId, uid) {
     if (v === "messages") Object.values(msgs).filter((m) => m.de !== "eleve" && !m.lu).forEach((m) => api.update("messages", m.id, { lu: true }));
   }
   addEventListener("hashchange", render);
+  document.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-per],[data-cat],[data-jour],[data-revoir]");
+    if (!b || !$("main").contains(b)) return;
+    const d = b.dataset;
+    if (d.revoir) {
+      const t = techs[d.revoir];
+      if (!t) return;
+      b.disabled = true; // évite un double envoi ; l'affichage suit le message enregistré
+      api.add("messages", { eleveId, de: "eleve", type: "Demande", texte: texteDemande(t.nom), date: today(), lu: false, cree: new Date().toISOString(), uid });
+      toast("Demande envoyée à Seb");
+      return;
+    }
+    if (d.per) { per = Number(d.per); cat = ""; }
+    if (d.cat) cat = d.cat;
+    if (d.jour) jour = d.jour;
+    render();
+    // La page est redessinée : on rend le focus au bouton touché.
+    const k = Object.keys(d)[0];
+    [...document.querySelectorAll(`[data-${k}]`)].find((x) => x.dataset[k] === d[k])?.focus({ preventScroll: true });
+  });
   document.addEventListener("submit", (ev) => {
     if (ev.target.id !== "coord") return;
     ev.preventDefault();

@@ -242,7 +242,7 @@ onAuthStateChanged(auth, (user) => {
       // Aperçu de l'espace d'un élève par le prof : lecture seule, rien n'est enregistré.
       $("sub").textContent = "Aperçu de l'espace élève";
       const ro = (k) => () => { setTimeout(() => toast("Aperçu : rien n'est enregistré"), 0); return k === "add" ? "apercu" : Promise.resolve(); };
-      const roApi = { ...api, set: ro(), add: ro("add"), del: ro(), update: (col, id, data) => (Object.keys(data).join() === "lu" ? Promise.resolve() : ro()()) };
+      const roApi = { ...api, apercu: true, set: ro(), add: ro("add"), del: ro(), update: (col, id, data) => (Object.keys(data).join() === "lu" ? Promise.resolve() : ro()()) };
       const bar = document.createElement("div");
       bar.className = "apercu";
       bar.innerHTML = '<span>Vous voyez l\'appli comme cet élève (aperçu, rien n\'est enregistré).</span><button type="button" class="p">Revenir à l\'espace prof</button>';

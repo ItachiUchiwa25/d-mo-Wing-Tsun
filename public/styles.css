@@ -168,6 +168,14 @@ a.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;bord
 a.btn.p{background:var(--red);color:#fff;border-color:var(--red)}
 .cmd.cmdprof{border:2px solid var(--red);background:color-mix(in srgb,var(--red) 10%,var(--card))}
 .cmd.cmdprof>.bar b{color:var(--red)}
+/* Espace élève : techniques et parcours */
+.tlist{list-style:none;margin:6px 0 0;padding:0}
+.tlist li{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+.tlist li:last-child{border:0;padding-bottom:0}
+.tlist li>div{flex:1}.tlist p{margin:2px 0 0;white-space:pre-wrap}.tlist .btn{margin-top:8px}
+.tck{width:26px;height:26px;flex:none;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-weight:700;font-size:15px}
+.tck.on{background:var(--ok);border-color:var(--ok);color:#fff}
+details.card summary{cursor:pointer;min-height:28px}
 
 /* Je viens / Je ne viens pas */
 .vbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 6px}
@@ -175,6 +183,36 @@ a.btn.p{background:var(--red);color:#fff;border-color:var(--red)}
 .vbtns .oui{background:var(--ok);border-color:var(--ok);color:light-dark(#fff,#10240f)}.vbtns .non{background:var(--warn);border-color:var(--warn);color:light-dark(#fff,#2a1600)}
 .hrep{margin:0 0 4px;font-weight:600;font-size:15px}
 .happel{display:block;max-width:760px;margin:0 auto 16px;font-size:18px;min-height:56px}
+/* Ma progression : statistiques de l'élève (stats.js) */
+.heros{background:var(--redbg);color:#fff;border-radius:14px;padding:20px 18px;margin-top:14px}.heros p{margin:0}
+.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:.85}
+.heros .act{margin-bottom:16px;font-weight:600}.hn{display:flex;align-items:flex-end;justify-content:space-between;gap:14px}.hn .num{font-size:80px}.hn .num small{font-size:28px}.hn p+p{text-align:end;line-height:1.3}
+.cases{display:grid;grid-template-columns:repeat(18,1fr);gap:3px;margin:18px 0 12px}
+.cases i{position:relative;height:20px;border-radius:3px;overflow:hidden;background:#ffffff2e}.cases b,.cases s{position:absolute;inset:0 auto 0 0;background:#fff}.cases s{background:repeating-linear-gradient(135deg,#fff 0 3px,transparent 3px 6px)}
+.tot{margin-top:30px}.tot>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:20px;margin-top:16px}.tot .num{display:block;font-size:44px;margin-bottom:6px}
+.st{margin-top:32px;max-width:680px}.st h3{font-size:28px}.st>.mute{margin:4px 0 0;font-size:15px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:14px 0}
+.seg button{font-size:15px;border:0;border-radius:0;background:none;padding:0 4px}.seg button+button{border-left:1px solid var(--line)}.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.carte{display:flex;flex-direction:column;gap:3px;height:300px}.carte div{display:flex;gap:3px}.carte .col{flex-direction:column}.carte .bas>div{min-width:72px}
+.carte button{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;width:100%;height:100%;min-height:0;border:0;border-radius:6px;padding:9px;text-align:start;overflow:hidden;font-size:14px;line-height:1.1;background:light-dark(#eddcda,#46292c)}
+.carte b{font:700 26px/1 "Barlow Condensed",Barlow,sans-serif;white-space:nowrap}
+.carte .k0{background:#b3141c;color:#fff;font-size:18px}.carte .k0 b{font-size:58px;line-height:.85}.carte .k1{background:light-dark(#e3c9c8,#5a3437)}.carte .k3{background:light-dark(#f4eae8,#34211f);font-size:13px;padding-inline:7px}
+.carte [aria-pressed=true]{outline:3px solid var(--ink);outline-offset:-3px}
+.det{background:var(--card);border-radius:10px;padding:14px 16px;margin:12px 0 0}.det h4{margin:0;font:700 22px/1.05 "Barlow Condensed",Barlow,sans-serif}
+.det ul,.top,.oubli{list-style:none;margin:8px 0 0;padding:0}.det li,.top li,.oubli li{padding:11px 0;border-top:1px solid var(--line)}.det li:first-child,.top li:first-child,.oubli li:first-child{border:0}.det li:last-child{padding-bottom:0}
+.li{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.li b{font-weight:600}.li span{color:var(--mute);font-size:15px;text-align:end}
+.top li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:6px 8px;align-items:center}.top b{font-weight:600}
+.rg,.nb{font:700 28px/1 "Barlow Condensed",Barlow,sans-serif}.rg{color:var(--mute)}.top li:first-child .rg{color:var(--red)}.nb small{font:500 14px Barlow,sans-serif;color:var(--mute)}
+.pts{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:4px}.pts i{width:9px;height:9px;border-radius:50%;background:var(--red)}
+.oubli li{display:flex;align-items:center;gap:12px}.oubli div{flex:1}.oubli b{font-weight:600}.oubli small{display:block;color:var(--mute);font-size:14px}.oubli button{background:var(--bg);padding:0 12px}.oubli button:disabled{color:var(--mute);cursor:default}
+.mois,.axe{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}.mois{height:190px;margin-top:12px;border-bottom:1px solid var(--line)}
+.mois div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px}.mois b{font-weight:600;font-size:15px;white-space:nowrap}.mois i{width:100%;max-width:30px;background:var(--red)}.mois i:first-of-type{border-radius:4px 4px 0 0}
+.mois .sg,.leg .sg{background:light-dark(#c98500,#d9b35a)}.axe{text-align:center;color:var(--mute);font-size:14px;margin-top:4px}
+.leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px;margin:12px 0 0}.leg span{display:flex;align-items:center;gap:7px}.leg i{width:14px;height:14px;border-radius:3px;background:var(--red)}
+.pres{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;align-items:center;margin-top:14px}.pres>span{color:var(--mute);font-size:14px}.pres>div{display:grid;grid-template-columns:repeat(9,minmax(0,38px));gap:4px}
+.pres button{min-height:36px;padding:0;border:0;border-radius:6px;font-size:14px}
+.pres .P,.leg .P{background:var(--red);color:#fff}.pres .E,.leg .E{background:light-dark(#e3c9c8,#5a3437)}.pres .A,.leg .A{background:none;border:1.5px solid var(--mute);color:var(--mute)}
+.pres [aria-pressed=true]{outline:3px solid var(--ink);outline-offset:1px}
 
 /* Cours privés */
 .prive.al{border:2px solid var(--red)}.prive.conf{border:2px solid var(--ok)}

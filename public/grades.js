@@ -29,3 +29,5 @@ export const trouve = (l, id) => l.find((g) => g.id === (Number(id) || 0));
 export const nomGrade = (l, id) => trouve(l, id)?.nom || base(Number(id) || 0);
 // Grade suivant dans la liste, ou null si l'élève a le dernier.
 export const suivant = (l, id) => { const i = l.findIndex((g) => g.id === (Number(id) || 0)); return i < 0 ? null : l[i + 1] || null; };
+// Niveau des techniques à savoir pour le grade suivant (après le dernier grade de la liste : un niveau de plus).
+export const niveauVise = (l, id) => suivant(l, id)?.niveau ?? (trouve(l, id)?.niveau ?? (Number(id) || 0)) + 1;
