@@ -98,6 +98,20 @@ service cloud.firestore {
         && resource.data.get("federation", "") == "");
     }
 
+    // Cours privés. L'élève crée sa demande (sans date), répond à la proposition de Seb et peut retirer sa demande.
+    // Le professeur propose la date, l'heure et le lieu, ou refuse.
+    match /prives/{id} {
+      allow read: if isProf() || (myEleve() != null && resource.data.eleveId == myEleve());
+      allow create: if isProf() || (myEleve() != null && request.resource.data.eleveId == myEleve()
+        && request.resource.data.etat == "attente"
+        && request.resource.data.keys().hasOnly(["eleveId", "etat", "cree", "uid"]));
+      allow update: if isProf() || (myEleve() != null && resource.data.eleveId == myEleve() && resource.data.etat == "propose"
+        && ((request.resource.data.etat == "accepte" && onlyChanged(["etat"]))
+          || (request.resource.data.etat == "attente" && onlyChanged(["etat", "non"])
+            && request.resource.data.non is string && request.resource.data.non.size() < 120)));
+      allow delete: if isProf() || (myEleve() != null && resource.data.eleveId == myEleve());
+    }
+
     match /messages/{id} {
       allow read: if isProf() || (myEleve() != null && resource.data.eleveId == myEleve());
       allow create: if isProf() || (myEleve() != null && request.resource.data.eleveId == myEleve() && request.resource.data.de == "eleve");

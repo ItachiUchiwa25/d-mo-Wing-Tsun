@@ -213,3 +213,9 @@ details.card summary{cursor:pointer;min-height:28px}
 .pres button{min-height:36px;padding:0;border:0;border-radius:6px;font-size:14px}
 .pres .P,.leg .P{background:var(--red);color:#fff}.pres .E,.leg .E{background:light-dark(#e3c9c8,#5a3437)}.pres .A,.leg .A{background:none;border:1.5px solid var(--mute);color:var(--mute)}
 .pres [aria-pressed=true]{outline:3px solid var(--ink);outline-offset:1px}
+
+/* Cours privés */
+.prive.al{border:2px solid var(--red)}.prive.conf{border:2px solid var(--ok)}
+.vbtns .p{background:var(--red)}
+.pquand{margin:6px 0 2px;font:700 26px/1.15 "Barlow Condensed",sans-serif}
+.pdem+.pdem{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
