@@ -90,7 +90,7 @@ async function rappels() {
     if (s.date === J(7)) eleves.forEach((e) => msg(e.id, "Stage dans 7 jours", ins.includes(e.id) ? `Rappel : ${s.titre} le ${fd(s.date)} · ${s.heure || ""}. À bientôt !${waze}` : `Dernière ligne droite pour t'inscrire à ${s.titre} (${fd(s.date)}).${waze}`));
     if (s.date === J(1)) eleves.filter((e) => ins.includes(e.id)).forEach((e) => msg(e.id, "Stage demain", `${s.titre} demain · ${s.heure || ""}. Pense à ta tenue et à ta gourde.${waze}`));
   }
-  const { relances, coursDepuis } = await import("../../public/jours.mjs");
+  const { relances, coursDepuis, salle, salleHabituelle, CHEZ } = await import("../../public/jours.mjs");
   const reprise = relances(cfg.annules).includes(t);
   if (reprise) for (const e of eleves.filter((x) => !x.inscription || x.inscription <= t)) {
     const d = coursDepuis(cfg, t, e.formule || "2");
@@ -99,10 +99,13 @@ async function rappels() {
   batch.set(cfgRef, { dernierRappel: t }, { merge: true });
   const demandes = !reprise && brussels().hour < 20 ? await aDemander(t, cfg, eleves) : [];
   await batch.commit();
+  // Lieu changé pour cette date (autre salle ou chez Seb) : le dire dès la notification
+  const lieu = salle(cfg, t), habituel = salleHabituelle(cfg, t);
+  const ou = lieu && lieu !== habituel ? ` Attention, aujourd'hui c'est ${lieu === CHEZ ? "chez Seb" : `en salle ${lieu}`}${habituel ? `, pas en salle ${habituel}` : ""}.` : "";
   for (const e of demandes) {
     const j = jeton(e.id, t);
     // Pas de message enregistré : la question est déjà dans l'appli, inutile de remplir l'onglet Messages à chaque cours.
-    await push(await tokensFor(db.collection("users").where("eleveId", "==", e.id)), "Tu viens au cours aujourd'hui ?", `Bonjour ${e.prenom || ""}, dis à Seb si tu viens.`, `/presence.html#${j}`, "", { jeton: j, tag: "wt-cours" }, "39600");
+    await push(await tokensFor(db.collection("users").where("eleveId", "==", e.id)), "Tu viens au cours aujourd'hui ?", `Bonjour ${e.prenom || ""}, dis à Seb si tu viens.${ou}`, `/presence.html#${j}`, "", { jeton: j, tag: "wt-cours" }, "39600");
   }
   return n + demandes.length;
 }

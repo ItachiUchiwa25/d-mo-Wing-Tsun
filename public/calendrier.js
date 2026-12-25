@@ -1,6 +1,6 @@
 // Page « Cours & appel » du professeur : une semaine à la fois, du lundi au samedi (le dimanche s'ajoute s'il s'y passe quelque chose).
 // Les stages viennent de l'onglet Stages. Les dates bloquées et les cours en plus sont dans config/club (voir presence.js).
-import { jourPrevu, estBloque, enPlus, relances, PAUSE_MIN, SALLES, ETAGES, ETAGES_COURTS, salle, salleHabituelle } from "./jours.mjs";
+import { jourPrevu, estBloque, enPlus, relances, PAUSE_MIN, SALLES, CHEZ, nomLieu, ETAGES, ETAGES_COURTS, salle, salleHabituelle } from "./jours.mjs";
 
 const JOURS = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -43,9 +43,9 @@ export function calendrier(p) {
 
   // Salle d'un jour de cours, en petit ; mise en évidence si elle change exceptionnellement
   const change = (d) => !!salleHabituelle(cfg(), d) && salle(cfg(), d) !== salleHabituelle(cfg(), d);
-  const salleTag = (j) => { const s = (j.prevu || j.fait) && salle(cfg(), j.d); return s ? `<span class="ksal ${change(j.d) ? "chg" : ""}">Salle ${esc(s)} ${ETAGES_COURTS[s] || ""}</span>` : ""; };
-  // Boutons F4 / F5 : changent la salle de cette date seulement, enregistré tout de suite
-  const salleChoix = (d) => `<div class="ksc" data-d="${d}"><span class="small mute">Salle</span>${SALLES.map((s) => `<button type="button" class="chip ${salle(cfg(), d) === s ? "on" : ""}" data-a="calSalle" data-d="${d}" data-s="${s}" aria-pressed="${salle(cfg(), d) === s}">${s} <span class="small">${ETAGES[s]}</span></button>`).join("")}<span class="small warn">${change(d) ? `au lieu de ${esc(salleHabituelle(cfg(), d))}` : ""}</span></div>`;
+  const salleTag = (j) => { const s = (j.prevu || j.fait) && salle(cfg(), j.d); return s ? `<span class="ksal ${change(j.d) ? "chg" : ""}">${esc(nomLieu(s))} ${ETAGES_COURTS[s] || ""}</span>` : ""; };
+  // Boutons F4 / F5 / Chez Seb : changent le lieu de cette date seulement, enregistré tout de suite
+  const salleChoix = (d) => `<div class="ksc" data-d="${d}"><span class="small mute">Lieu</span>${[...SALLES, CHEZ].map((s) => `<button type="button" class="chip ${salle(cfg(), d) === s ? "on" : ""}" data-a="calSalle" data-d="${d}" data-s="${s}" aria-pressed="${salle(cfg(), d) === s}">${s}${ETAGES[s] ? ` <span class="small">${ETAGES[s]}</span>` : ""}</button>`).join("")}<span class="small warn">${change(d) ? `au lieu de ${esc(salleHabituelle(cfg(), d))}` : ""}</span></div>`;
 
   const kase = (j) => {
     const np = j.fait ? qui(j.c, "P").length : 0;
@@ -134,7 +134,7 @@ export function calendrier(p) {
       if (!await saveCfg({ sallesDates: o })) return;
       S.config = { ...S.config, club: { ...(S.config.club || {}), sallesDates: o } };
       const z = document.querySelector(`dialog .ksc[data-d="${d.d}"]`); if (z) z.outerHTML = salleChoix(d.d);
-      render(); toast(`${fds(d.d)} : salle ${d.s}`);
+      render(); toast(`${fds(d.d)} : ${nomLieu(d.s)}`);
     },
     calStage() { const d = fv("ka_d"); if (!d) return toast("Choisissez une date"); sem = wk(d); render(); p.stage(null, d); },
     async calCours() {
@@ -174,9 +174,12 @@ export function calendrier(p) {
     },
     calLibere(d) {
       const r = cfg().raisons?.[d.d], c = vals("cours").find((x) => x.date === d.d && x.statut !== "fait"), n = c && libreApres(d.d > today() ? d.d : today());
-      fen(esc(fds(d.d)), `<p style="margin:0">Pas de cours ce jour-là${r ? ` (${esc(r.toLowerCase())})` : ""}.</p>${n ? `<p style="margin:0">Une séance était prête.</p><button type="button" data-a="calDeplace" data-id="${esc(c.id)}" data-d="${n}">Déplacer la séance au ${esc(fds(n))}</button>` : ""}`, pied("Débloquer", "calLibereOk", d.d));
+      fen(esc(fds(d.d)), `<p style="margin:0">Pas de cours ce jour-là${r ? ` (${esc(r.toLowerCase())})` : ""}.</p>${n ? `<p style="margin:0">Une séance était prête.</p><button type="button" data-a="calDeplace" data-id="${esc(c.id)}" data-d="${n}">Déplacer la séance au ${esc(fds(n))}</button>` : ""}
+        ${jourPrevu(cfg(), d.d) && d.d >= today() ? `<button type="button" data-a="calChez" data-d="${d.d}">Faire cours quand même, chez Seb</button>` : ""}`, pied("Débloquer", "calLibereOk", d.d));
     },
     async calLibereOk(d) { if (!await saveCfg(debloque(d.d))) return; closeM(); render(); toast(`${fds(d.d)} est débloqué`); },
+    // Centre fermé mais cours maintenu : débloque cette date seulement et note le lieu
+    async calChez(d) { if (!await saveCfg({ ...debloque(d.d), sallesDates: { ...(cfg().sallesDates || {}), [d.d]: CHEZ } })) return; closeM(); render(); toast(`Cours ${fds(d.d)}, chez Seb`); },
     async calDeplace(d) { await save("cours", { ...S.cours[d.id], date: d.d }); sem = wk(d.d); closeM(); render(); toast(`Séance déplacée au ${fds(d.d)}`); },
   };
 
